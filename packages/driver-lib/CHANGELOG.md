@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [16.1.7](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.6...appium-android-driver@16.1.7) (2026-11-29)
+
+### Bug Fixes
+
+* **adb:** send BACK before ESC in hideKeyboard ([#188](https://github.com/appium/appium-android/issues/188)) ([692d8d3](https://github.com/appium/appium-android/commit/692d8d3d2bbbf8b1da6619151183f3dd7dbed50f))
+
+
 ## [16.1.6](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.5...appium-android-driver@16.1.6) (2026-11-27)
 
 **Note:** Version bump only for package appium-android-driver
