@@ -1,4 +1,4 @@
-import {sleep, waitForCondition} from 'asyncbox';
+import {ConditionUnmetError, sleep, waitForCondition} from 'asyncbox';
 
 import type {ADB} from '../adb.js';
 import {log} from '../logger.js';
@@ -6,6 +6,7 @@ import type {KeyboardState} from './types.js';
 
 const KEYCODE_ESC = 111;
 const KEYCODE_BACK = 4;
+const KEYCODES = [KEYCODE_BACK, KEYCODE_ESC];
 
 /**
  * Hides software keyboard if it is visible.
@@ -17,27 +18,36 @@ const KEYCODE_BACK = 4;
  * @throws {Error} If the keyboard cannot be hidden.
  */
 export async function hideKeyboard(this: ADB, timeoutMs: number = 1000): Promise<boolean> {
-  const keyboardState = await this.isSoftKeyboardPresent();
-  let {isKeyboardShown} = keyboardState;
-  const {canCloseKeyboard} = keyboardState;
+  let {isKeyboardShown, canCloseKeyboard} = await this.isSoftKeyboardPresent();
   if (!isKeyboardShown) {
     log.info('Keyboard has no UI; no closing necessary');
     return false;
   }
-  // Try ESC then BACK if the first one fails
-  for (const keyCode of [KEYCODE_ESC, KEYCODE_BACK]) {
+  // BACK is consumed by the visible IME; ESC reaches the app (Chrome 138+ navigates back),
+  // so it is only sent after BACK was sent and the keyboard is still shown.
+  let nextKeyIdx = 0;
+  for (let attempt = 0; attempt <= KEYCODES.length; attempt++) {
     if (canCloseKeyboard) {
-      await this.keyevent(keyCode);
+      await this.keyevent(KEYCODES[nextKeyIdx++]);
+    } else {
+      log.debug(`The keyboard input view is not shown; not sending keycode ${KEYCODES[nextKeyIdx]}`);
     }
     try {
       return await waitForCondition(
         async () => {
-          ({isKeyboardShown} = await this.isSoftKeyboardPresent());
+          ({isKeyboardShown, canCloseKeyboard} = await this.isSoftKeyboardPresent());
           return !isKeyboardShown;
         },
         {waitMs: timeoutMs, intervalMs: 500},
       );
-    } catch {}
+    } catch (e) {
+      if (!ConditionUnmetError.is(e)) {
+        throw e;
+      }
+    }
+    if (nextKeyIdx >= KEYCODES.length) {
+      break;
+    }
   }
   throw new Error(`The software keyboard cannot be hidden`);
 }
