@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.2.7](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.6...io.appium.settings@9.2.7) (2026-11-30)
+
+### Bug Fixes
+
+* **settings:** pass the repeat-previous-frame-after encoder key as a long ([#189](https://github.com/appium/appium-android/issues/189)) ([97a8c4c](https://github.com/appium/appium-android/commit/97a8c4c68091faa71c5b79479fd990bfdc804ae6))
+
+
 ## [9.2.6](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.5...io.appium.settings@9.2.6) (2026-11-29)
 
 **Note:** Version bump only for package io.appium.settings

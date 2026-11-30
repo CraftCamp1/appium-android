@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [16.1.8](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.7...appium-android-driver@16.1.8) (2026-11-30)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
 ## [16.1.7](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.6...appium-android-driver@16.1.7) (2026-11-29)
 
 ### Bug Fixes
