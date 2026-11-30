@@ -75,6 +75,8 @@ public class VideoStreamSession extends StreamingSession {
     // Never reset across restartVideoEncoder(): a rotation-driven swap looks to the client
     // like a real codec reconfiguration - a fresh CONFIG frame, but a continuous sequence.
     private final AtomicLong videoSequence = new AtomicLong(0);
+    // Last video PTS sent (guarded by this); keeps PTS monotonic across frames and restarts.
+    private long lastVideoPtsUs = -1;
     private boolean isPortraitOrientation;
     private int currentWidth;
     private int currentHeight;
@@ -352,6 +354,12 @@ public class VideoStreamSession extends StreamingSession {
         return presentationTimeUs - sessionStartNanos / 1000;
     }
 
+    // A repeated frame can race a real one; never let video PTS go backwards.
+    private synchronized long nextVideoPtsUs(long candidateUs) {
+        lastVideoPtsUs = Math.max(candidateUs, lastVideoPtsUs + 1);
+        return lastVideoPtsUs;
+    }
+
     // `encoder` is this thread's own generation; the loop exits cleanly (no error) once
     // restartVideoEncoder() moves the videoEncoder field on to a newer one.
     private void drainVideo(MediaCodec encoder) {
@@ -368,7 +376,8 @@ public class VideoStreamSession extends StreamingSession {
                     System.arraycopy(csd0, 0, configPayload, 0, csd0.length);
                     System.arraycopy(csd1, 0, configPayload, csd0.length, csd1.length);
                     queue.offer(new Frame(Frame.Track.VIDEO, Frame.FLAG_CONFIG,
-                            videoSequence.getAndIncrement(), getPresentationTimeUs(), configPayload));
+                            videoSequence.getAndIncrement(), nextVideoPtsUs(getPresentationTimeUs()),
+                            configPayload));
                     continue;
                 }
                 if (status < 0) {
@@ -390,7 +399,7 @@ public class VideoStreamSession extends StreamingSession {
                         flags |= Frame.FLAG_EOS;
                     }
                     queue.offer(new Frame(Frame.Track.VIDEO, flags, videoSequence.getAndIncrement(),
-                            toSessionRelativeUs(info.presentationTimeUs), payload));
+                            nextVideoPtsUs(toSessionRelativeUs(info.presentationTimeUs)), payload));
                 }
                 encoder.releaseOutputBuffer(status, false);
                 if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
