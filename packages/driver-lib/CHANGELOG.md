@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [16.1.9](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.8...appium-android-driver@16.1.9) (2026-12-01)
+
+### Miscellaneous Chores
+
+* **driver-lib:** deprecate GStreamer-based screen streaming extensions ([#193](https://github.com/appium/appium-android/issues/193)) ([45da71d](https://github.com/appium/appium-android/commit/45da71dc236114559593e3841ec33e27839aa9cb))
+
+
 ## [16.1.8](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.7...appium-android-driver@16.1.8) (2026-11-30)
 
 **Note:** Version bump only for package appium-android-driver
