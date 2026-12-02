@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.2.9](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.8...io.appium.settings@9.2.9) (2026-12-02)
+
+### Miscellaneous Chores
+
+* **settings:** update dependency com.android.tools.build:gradle to v9.5.3 ([#191](https://github.com/appium/appium-android/issues/191)) ([03e3a35](https://github.com/appium/appium-android/commit/03e3a352b6f45dd243693e10d1ac7371cf835c73))
+
+
 ## [9.2.8](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.7...io.appium.settings@9.2.8) (2026-12-02)
 
 ### Miscellaneous Chores
