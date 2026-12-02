@@ -15,9 +15,11 @@ import {
   NATIVE_WIN,
   WEBVIEW_BASE,
   WEBVIEW_WIN,
+  bindChromedriverProxy,
   dismissChromeWelcome,
   getWebViewsMapping,
   parseWebviewNames,
+  proxyChromedriverCommand,
   setupExistingChromedriver,
   setupNewChromedriver,
   shouldDismissChromeWelcome,
@@ -220,8 +222,7 @@ export async function getWindowHandle(this: AndroidDriver): Promise<string> {
     return DEFAULT_NATIVE_WINDOW_HANDLE;
   }
 
-  const chromedriver = this.chromedriver as Chromedriver;
-  return (await chromedriver.jwproxy.command('/window/handle', 'GET')) as string;
+  return (await proxyChromedriverCommand.bind(this)('/window/handle', 'GET')) as string;
 }
 
 /**
@@ -234,8 +235,7 @@ export async function getWindowHandles(this: AndroidDriver): Promise<string[]> {
     return [DEFAULT_NATIVE_WINDOW_HANDLE];
   }
 
-  const chromedriver = this.chromedriver as Chromedriver;
-  return (await chromedriver.jwproxy.command('/window/handles', 'GET')) as string[];
+  return (await proxyChromedriverCommand.bind(this)('/window/handles', 'GET')) as string[];
 }
 
 /**
@@ -248,8 +248,7 @@ export async function setWindow(this: AndroidDriver, handle: string): Promise<vo
     return;
   }
 
-  const chromedriver = this.chromedriver as Chromedriver;
-  await chromedriver.jwproxy.command('/window', 'POST', {handle});
+  await proxyChromedriverCommand.bind(this)('/window', 'POST', {handle});
 }
 
 /**
@@ -339,9 +338,7 @@ export async function startChromedriverProxy(
     this.sessionChromedrivers[context] = cd;
   }
   // hook up the local variables so we can proxy this biz
-  this.chromedriver = cd;
-  this.proxyReqRes = this.chromedriver.proxyReq.bind(this.chromedriver);
-  this.proxyCommand = this.chromedriver.jwproxy.command.bind(this.chromedriver.jwproxy) as typeof this.proxyCommand;
+  bindChromedriverProxy.bind(this)(cd);
   this.jwpProxyActive = true;
 }
 
@@ -480,8 +477,7 @@ export async function startChromeSession(this: AndroidDriver): Promise<void> {
   // of session chromedrivers so we can switch back and forth
   this.curContext = CHROMIUM_WIN;
   this.sessionChromedrivers[CHROMIUM_WIN] = chromedriver;
-  this.proxyReqRes = chromedriver.proxyReq.bind(chromedriver);
-  this.proxyCommand = chromedriver.jwproxy.command.bind(chromedriver.jwproxy) as typeof this.proxyCommand;
+  bindChromedriverProxy.bind(this)(chromedriver);
   this.jwpProxyActive = true;
 
   if (shouldDismissChromeWelcome.bind(this)()) {
