@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.2.8](https://github.com/appium/appium-android/compare/compose-playground@1.2.7...compose-playground@1.2.8) (2026-12-02)
+
+### Miscellaneous Chores
+
+* **gradle:** update dependency androidx.compose:compose-bom to v2026.11.01 ([#197](https://github.com/appium/appium-android/issues/197)) ([c7aaa7c](https://github.com/appium/appium-android/commit/c7aaa7c79415bc933fcf4e87ebe20b309c0eae58))
+
+
 ## [1.2.7](https://github.com/appium/appium-android/compare/compose-playground@1.2.6...compose-playground@1.2.7) (2026-12-02)
 
 ### Miscellaneous Chores
