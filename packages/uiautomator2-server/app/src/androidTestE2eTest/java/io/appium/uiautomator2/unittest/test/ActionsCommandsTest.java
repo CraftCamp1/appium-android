@@ -380,6 +380,36 @@ public class ActionsCommandsTest extends BaseTest {
     }
 
     @Test
+    public void verifyWheelScroll() {
+        startActivity(".view.List1");
+        Response list = waitForElement(By.id("android:id/list"));
+        By firstItem = By.xpath("//*[@text='Abbaye de Belloc']");
+        assertTrue(findElement(firstItem).isSuccessful());
+
+        // Positive deltaY scrolls down
+        assertTrue(performActions(toJsonArray(String.format("[ {" +
+                "\"type\": \"wheel\"," +
+                "\"id\": \"wheel\"," +
+                "\"actions\": [" +
+                "{\"type\": \"scroll\", \"origin\": \"%s\", \"x\": 0, \"y\": 0, \"deltaX\": 0, " +
+                "\"deltaY\": 1500, \"duration\": 200}]" +
+                "} ]", list.getElementId()))).isSuccessful());
+        SystemClock.sleep(500);
+        assertFalse("The list should have been scrolled down", findElement(firstItem).isSuccessful());
+
+        // Negative deltaY scrolls back up
+        assertTrue(performActions(toJsonArray(String.format("[ {" +
+                "\"type\": \"wheel\"," +
+                "\"id\": \"wheel\"," +
+                "\"actions\": [" +
+                "{\"type\": \"scroll\", \"origin\": \"%s\", \"x\": 0, \"y\": 0, \"deltaX\": 0, " +
+                "\"deltaY\": -5000, \"duration\": 200}]" +
+                "} ]", list.getElementId()))).isSuccessful());
+        SystemClock.sleep(500);
+        assertTrue("The list should have been scrolled up", findElement(firstItem).isSuccessful());
+    }
+
+    @Test
     public void verifyScrollGestureWithoutElementAndArea() {
         startActivity(".view.List1");
         waitForElement(By.id("android:id/list"));

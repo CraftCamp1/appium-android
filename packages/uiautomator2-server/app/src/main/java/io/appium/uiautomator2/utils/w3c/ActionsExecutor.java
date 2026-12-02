@@ -23,6 +23,7 @@ import android.view.InputDevice;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 
@@ -44,6 +45,7 @@ import io.appium.uiautomator2.model.settings.CurrentDisplayId;
 import io.appium.uiautomator2.model.settings.Settings;
 import io.appium.uiautomator2.utils.Logger;
 
+import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 import static io.appium.uiautomator2.core.AxNodeInfoHelper.recycleSafely;
 import static io.appium.uiautomator2.utils.AXWindowHelpers.getWindows;
 import static io.appium.uiautomator2.utils.ElementHelpers.setText;
@@ -478,23 +480,63 @@ public class ActionsExecutor {
                     break;
             } // switch
             if (synthesizedEvent != null) {
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    final int displayId = Settings.get(CurrentDisplayId.class).getValue();
-                    try {
-                        // Method is marked as public with @hide in AOSP https://cs.android.com/android/platform/superproject/main/+/main:frameworks/base/core/java/android/view/MotionEvent.java;l=2419;drc=61197364367c9e404c7da6900658f1b16c42d0da;bpv=1;bpt=1?q=MotionEvent
-                        invoke(getMethod(synthesizedEvent.getClass(), "setDisplayId", int.class), synthesizedEvent, displayId);
-                    } catch (UiAutomator2Exception e) {
-                        Logger.error("Unable to set displayId on motion event", e);
-                    }
-                }
-
-                result &= CustomUiDevice.getInstance().injectInputEvent(synthesizedEvent);
-                logEvent(synthesizedEvent, eventTime, result);
-                synthesizedEvent.recycle();
+                result &= injectMotionEvent(synthesizedEvent, eventTime);
             }
         }
         return result;
+    }
+
+    private static boolean injectMotionEvent(MotionEvent event, long eventTime) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            final int displayId = Settings.get(CurrentDisplayId.class).getValue();
+            try {
+                // Method is marked as public with @hide in AOSP https://cs.android.com/android/platform/superproject/main/+/main:frameworks/base/core/java/android/view/MotionEvent.java;l=2419;drc=61197364367c9e404c7da6900658f1b16c42d0da;bpv=1;bpt=1?q=MotionEvent
+                invoke(getMethod(event.getClass(), "setDisplayId", int.class), event, displayId);
+            } catch (UiAutomator2Exception e) {
+                Logger.error("Unable to set displayId on motion event", e);
+            }
+        }
+
+        final boolean result = CustomUiDevice.getInstance().injectInputEvent(event);
+        logEvent(event, eventTime, result);
+        event.recycle();
+        return result;
+    }
+
+    private static boolean executeWheelEvents(List<WheelInputEventParams> events, long startTimestamp,
+                                              Set<Integer> depressedMetaKeys) {
+        final ViewConfiguration viewConfiguration = ViewConfiguration.get(
+                getInstrumentation().getTargetContext());
+        final float verticalFactor = viewConfiguration.getScaledVerticalScrollFactor();
+        final float horizontalFactor = viewConfiguration.getScaledHorizontalScrollFactor();
+        final MotionEvent.PointerProperties[] props = {new MotionEvent.PointerProperties()};
+        props[0].id = 0;
+        props[0].toolType = MotionEvent.TOOL_TYPE_MOUSE;
+        final int metaState = metaKeysToState(depressedMetaKeys);
+        boolean result = true;
+        for (final WheelInputEventParams event : events) {
+            final MotionEvent.PointerCoords coords = new MotionEvent.PointerCoords();
+            coords.x = event.x;
+            coords.y = event.y;
+            coords.size = 1;
+            coords.pressure = 1;
+            // Wheel axes are measured in scroll units, which views multiply by the scroll factor.
+            // Positive AXIS_VSCROLL scrolls up, but W3C deltaY scrolls down, hence the inversion.
+            coords.setAxisValue(MotionEvent.AXIS_HSCROLL, toAxisValue(event.deltaX, horizontalFactor));
+            coords.setAxisValue(MotionEvent.AXIS_VSCROLL, toAxisValue(-event.deltaY, verticalFactor));
+            final long eventTime = SystemClock.uptimeMillis();
+            // The thread may wake up slightly before the scheduled time
+            final long downTime = Math.min(startTimestamp + event.startDelta, eventTime);
+            final MotionEvent scrollEvent = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_SCROLL, 1, props, new MotionEvent.PointerCoords[]{coords},
+                    metaState, 0, 1, 1, 0, 0, InputDevice.SOURCE_MOUSE, 0);
+            result &= injectMotionEvent(scrollEvent, eventTime);
+        }
+        return result;
+    }
+
+    private static float toAxisValue(int pixels, float scrollFactor) {
+        // Views truncate the scrolled distance to an integer, so compensate float rounding errors
+        return pixels == 0 ? 0 : (pixels + Math.copySign(0.01f, pixels)) / scrollFactor;
     }
 
     private static void sleepTillNextEvent(long nextEventTimestampNs) {
@@ -525,11 +567,14 @@ public class ActionsExecutor {
 
             final List<MotionInputEventParams> motionEvents = new ArrayList<>();
             final List<KeyInputEventParams> keyEvents = new ArrayList<>();
+            final List<WheelInputEventParams> wheelEvents = new ArrayList<>();
             for (final InputEventParams eventParam : events) {
                 if (eventParam instanceof KeyInputEventParams) {
                     keyEvents.add((KeyInputEventParams) eventParam);
                 } else if (eventParam instanceof MotionInputEventParams) {
                     motionEvents.add((MotionInputEventParams) eventParam);
+                } else if (eventParam instanceof WheelInputEventParams) {
+                    wheelEvents.add((WheelInputEventParams) eventParam);
                 }
             }
             if (!keyEvents.isEmpty()) {
@@ -537,6 +582,9 @@ public class ActionsExecutor {
             }
             if (!motionEvents.isEmpty()) {
                 result &= executeMotionEvents(motionEvents, startTimestampMs, depressedMetaKeys);
+            }
+            if (!wheelEvents.isEmpty()) {
+                result &= executeWheelEvents(wheelEvents, startTimestampMs, depressedMetaKeys);
             }
 
             sleepTillNextEvent(nextEventTimestampNs);

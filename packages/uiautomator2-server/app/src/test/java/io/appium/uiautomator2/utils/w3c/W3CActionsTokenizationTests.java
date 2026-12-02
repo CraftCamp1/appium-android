@@ -760,6 +760,97 @@ public class W3CActionsTokenizationTests {
         actionsTokenizer.tokenize(actionsPreprocessor.preprocess(toActionItems(actionJson)));
     }
 
+    private static ActionTokens tokenizeWheelItems(String items) {
+        final String actionJson = "[ {\"type\": \"wheel\", \"id\": \"wheel\", \"actions\": [" + items + "]} ]";
+        return actionsTokenizer.tokenize(actionsPreprocessor.preprocess(toActionItems(actionJson)));
+    }
+
+    @Test
+    public void verifyScrollWithoutDurationIsCompiledToSingleEvent() {
+        final ActionTokens eventsChain = tokenizeWheelItems(
+                "{\"type\": \"scroll\", \"x\": 100, \"y\": 200, \"deltaX\": -30, \"deltaY\": 120}");
+        assertThat(eventsChain.size(), equalTo(1));
+        assertThat(eventsChain.timeDeltaAt(0), equalTo(0L));
+        final List<InputEventParams> events = eventsChain.eventsAtIndex(0);
+        assertThat(events.size(), equalTo(1));
+        assertThat(events.get(0), is(instanceOf(WheelInputEventParams.class)));
+        final WheelInputEventParams wheel = (WheelInputEventParams) events.get(0);
+        assertThat(wheel.x, equalTo(100f));
+        assertThat(wheel.y, equalTo(200f));
+        assertThat(wheel.deltaX, equalTo(-30));
+        assertThat(wheel.deltaY, equalTo(120));
+    }
+
+    @Test
+    public void verifyScrollIsSpreadOverDuration() {
+        final ActionTokens eventsChain = tokenizeWheelItems(
+                "{\"type\": \"scroll\", \"x\": 10, \"y\": 10, \"deltaX\": 0, \"deltaY\": 100, \"duration\": 100}," +
+                "{\"type\": \"pause\", \"duration\": 40}," +
+                "{\"type\": \"scroll\", \"x\": 10, \"y\": 10, \"deltaX\": 5, \"deltaY\": 0}");
+        int totalDeltaY = 0;
+        int scrollsCount = 0;
+        for (int i = 0; i < eventsChain.size(); i++) {
+            for (InputEventParams params : eventsChain.eventsAtIndex(i)) {
+                final WheelInputEventParams wheel = (WheelInputEventParams) params;
+                if (wheel.deltaY != 0) {
+                    assertThat(wheel.startDelta < 100, is(true));
+                    totalDeltaY += wheel.deltaY;
+                    scrollsCount++;
+                } else {
+                    // The second scroll starts after the first one and the pause
+                    assertThat(wheel.startDelta, equalTo(140L));
+                    assertThat(wheel.deltaX, equalTo(5));
+                }
+            }
+        }
+        assertThat(totalDeltaY, equalTo(100));
+        assertThat(scrollsCount, equalTo(5));
+        assertThat(eventsChain.maxTimeDelta(), equalTo(140L));
+    }
+
+    @Test
+    public void verifyScrollDeltasAreRounded() {
+        final ActionTokens eventsChain = tokenizeWheelItems(
+                "{\"type\": \"scroll\", \"x\": 1.5, \"y\": 2, \"deltaX\": 10.4, \"deltaY\": -10.6}");
+        final WheelInputEventParams wheel = (WheelInputEventParams) eventsChain.eventsAtIndex(0).get(0);
+        assertThat(wheel.deltaX, equalTo(10));
+        assertThat(wheel.deltaY, equalTo(-11));
+    }
+
+    @Test(expected = ActionsParseException.class)
+    public void verifyWheelScrollFailsWithoutDeltas() {
+        tokenizeWheelItems("{\"type\": \"scroll\", \"x\": 1, \"y\": 1, \"deltaY\": 10}");
+    }
+
+    @Test(expected = ActionsParseException.class)
+    public void verifyWheelScrollFailsWithoutCoordinates() {
+        tokenizeWheelItems("{\"type\": \"scroll\", \"deltaX\": 0, \"deltaY\": 10}");
+    }
+
+    @Test(expected = ActionsParseException.class)
+    public void verifyWheelScrollFailsWithPointerOrigin() {
+        tokenizeWheelItems(
+                "{\"type\": \"scroll\", \"origin\": \"pointer\", \"x\": 1, \"y\": 1, \"deltaX\": 0, \"deltaY\": 10}");
+    }
+
+    @Test(expected = ActionsParseException.class)
+    public void verifyWheelScrollFailsWithOutOfRangeDelta() {
+        tokenizeWheelItems(
+                "{\"type\": \"scroll\", \"x\": 1, \"y\": 1, \"deltaX\": 0, \"deltaY\": 3000000000}");
+    }
+
+    @Test(expected = ActionsParseException.class)
+    public void verifyWheelScrollFailsWithTooLongDuration() {
+        tokenizeWheelItems(
+                "{\"type\": \"scroll\", \"x\": 1, \"y\": 1, \"deltaX\": 0, \"deltaY\": 10, \"duration\": 2000000000}");
+    }
+
+    @Test(expected = ActionsParseException.class)
+    public void verifyWheelScrollFailsWithNegativeDuration() {
+        tokenizeWheelItems(
+                "{\"type\": \"scroll\", \"x\": 1, \"y\": 1, \"deltaX\": 0, \"deltaY\": 10, \"duration\": -1}");
+    }
+
     @Test(expected = ActionsParseException.class)
     public void verifyChainCompilationFailsIfUpActionPreceedsDownAtTheSameTime() {
         final String actionJson = "[ {" +

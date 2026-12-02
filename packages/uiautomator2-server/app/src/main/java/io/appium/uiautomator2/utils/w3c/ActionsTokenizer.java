@@ -35,7 +35,11 @@ import io.appium.uiautomator2.model.api.ElementModel;
 import io.appium.uiautomator2.model.api.actions.W3CGestureModel;
 import io.appium.uiautomator2.model.api.actions.W3CItemModel;
 
+import static io.appium.uiautomator2.utils.w3c.ActionsConstants.ACTION_ITEM_DELTA_X_KEY;
+import static io.appium.uiautomator2.utils.w3c.ActionsConstants.ACTION_ITEM_DELTA_Y_KEY;
 import static io.appium.uiautomator2.utils.w3c.ActionsConstants.ACTION_ITEM_DURATION_KEY;
+import static io.appium.uiautomator2.utils.w3c.ActionsConstants.ACTION_ITEM_TYPE_SCROLL;
+import static io.appium.uiautomator2.utils.w3c.ActionsConstants.ACTION_TYPE_WHEEL;
 import static io.appium.uiautomator2.utils.w3c.ActionsConstants.ACTION_ITEM_ORIGIN_POINTER;
 import static io.appium.uiautomator2.utils.w3c.ActionsConstants.ACTION_ITEM_ORIGIN_VIEWPORT;
 import static io.appium.uiautomator2.utils.w3c.ActionsConstants.ACTION_ITEM_TYPE_KEY;
@@ -59,6 +63,8 @@ import static io.appium.uiautomator2.utils.w3c.ActionsConstants.POINTER_TYPE_PEN
 import static io.appium.uiautomator2.utils.w3c.ActionsConstants.POINTER_TYPE_TOUCH;
 
 public class ActionsTokenizer {
+    // Each 20ms of a scroll is tokenized separately, so keep the number of steps reasonable
+    private static final long MAX_WHEEL_SCROLL_DURATION_MS = 60_000;
     private ActionTokens tokenizedActions;
 
     private static long alignDuration(long ms) {
@@ -387,6 +393,115 @@ public class ActionsTokenizer {
         }
     }
 
+    private static int extractWheelDelta(final String actionId, final W3CGestureModel gesture,
+                                         final Double delta, final String key) {
+        if (delta == null || delta.isNaN() || delta.isInfinite()) {
+            throw new ActionsParseException(
+                String.format(
+                    "A finite number must be set as %s for action item '%s' of action with id '%s'",
+                    key, gesture.type, actionId
+                )
+            );
+        }
+        final long rounded = Math.round(delta);
+        if (rounded < Integer.MIN_VALUE || rounded > Integer.MAX_VALUE) {
+            throw new ActionsParseException(
+                String.format(
+                    "%s value %s is out of the supported range for action item '%s' of action with id '%s'",
+                    key, delta, gesture.type, actionId
+                )
+            );
+        }
+        return (int) rounded;
+    }
+
+    private static MotionEvent.PointerCoords extractWheelCoordinates(final String actionId,
+                                                                     final W3CGestureModel gesture) {
+        final Object origin = gesture.origin == null ? ACTION_ITEM_ORIGIN_VIEWPORT : gesture.origin;
+        if (ACTION_ITEM_ORIGIN_POINTER.equals(origin)) {
+            throw new ActionsParseException(
+                String.format(
+                    "The '%s' origin is not supported for action item '%s' of action with id '%s'. " +
+                    "Use '%s' or an element",
+                    ACTION_ITEM_ORIGIN_POINTER, gesture.type, actionId, ACTION_ITEM_ORIGIN_VIEWPORT
+                )
+            );
+        }
+        if (ACTION_ITEM_ORIGIN_VIEWPORT.equals(origin)) {
+            if (gesture.x == null || gesture.y == null) {
+                throw new ActionsParseException(
+                    String.format(
+                        "Both coordinates must be set for action item '%s' of action with id '%s'",
+                        gesture.type, actionId
+                    )
+                );
+            }
+            final MotionEvent.PointerCoords result = new MotionEvent.PointerCoords();
+            result.x = gesture.x.floatValue();
+            result.y = gesture.y.floatValue();
+            return result;
+        }
+        return extractElementCoordinates(actionId, gesture, origin);
+    }
+
+    private void applyWheelActionToEventsMapping(final W3CItemModel item) {
+        long timeDelta = 0;
+        for (final W3CGestureModel gesture : item.actions) {
+            switch (gesture.type) {
+                case ACTION_ITEM_TYPE_PAUSE:
+                    timeDelta += alignDuration(extractDuration(item, gesture));
+                    recordEventParams(timeDelta, null);
+                    break;
+                case ACTION_ITEM_TYPE_SCROLL: {
+                    final int deltaX = extractWheelDelta(item.id, gesture, gesture.deltaX,
+                            ACTION_ITEM_DELTA_X_KEY);
+                    final int deltaY = extractWheelDelta(item.id, gesture, gesture.deltaY,
+                            ACTION_ITEM_DELTA_Y_KEY);
+                    final MotionEvent.PointerCoords coordinates = extractWheelCoordinates(item.id, gesture);
+                    if (gesture.duration != null && gesture.duration < 0) {
+                        throw new ActionsParseException(
+                            String.format(
+                                "%s key cannot be negative for action item '%s' of action with id '%s'",
+                                ACTION_ITEM_DURATION_KEY, gesture.type, item.id
+                            )
+                        );
+                    }
+                    if (gesture.duration != null && gesture.duration > MAX_WHEEL_SCROLL_DURATION_MS) {
+                        throw new ActionsParseException(
+                            String.format(
+                                "%s key cannot exceed %sms for action item '%s' of action with id '%s'",
+                                ACTION_ITEM_DURATION_KEY, MAX_WHEEL_SCROLL_DURATION_MS, gesture.type, item.id
+                            )
+                        );
+                    }
+                    final long duration = alignDuration(gesture.duration == null ? 0 : gesture.duration);
+                    // The scroll is spread over the duration, so it looks like a real wheel rotation
+                    final long stepsCount = Math.max(1, duration / EVENT_INJECTION_DELAY_MS);
+                    for (long step = 0; step < stepsCount; step++) {
+                        final int stepDeltaX = (int) ((deltaX * (step + 1)) / stepsCount - (deltaX * step) / stepsCount);
+                        final int stepDeltaY = (int) ((deltaY * (step + 1)) / stepsCount - (deltaY * step) / stepsCount);
+                        if (stepDeltaX == 0 && stepDeltaY == 0) {
+                            continue;
+                        }
+                        final long stepDelta = timeDelta + step * EVENT_INJECTION_DELAY_MS;
+                        recordEventParams(stepDelta, new WheelInputEventParams(
+                                stepDelta, coordinates.x, coordinates.y, stepDeltaX, stepDeltaY));
+                    }
+                    timeDelta += duration;
+                    recordEventParams(timeDelta, null);
+                }
+                break;
+                default:
+                    throw new ActionsParseException(
+                        String.format(
+                            "Unexpected action item %s '%s' in action with id '%s'",
+                            ACTION_ITEM_TYPE_KEY, gesture.type, item.id
+                        )
+                    );
+            }
+        }
+    }
+
     private static void assertPointersCount(int toolType, int pointerIndex) {
         if (toolType == MotionEvent.TOOL_TYPE_MOUSE && pointerIndex > 0) {
             throw new ActionsParseException(
@@ -567,6 +682,11 @@ public class ActionsTokenizer {
         final List<W3CItemModel> pointerActions = filterActionsByType(preprocessedItems, ACTION_TYPE_POINTER);
         for (int pointerIdx = 0; pointerIdx < pointerActions.size(); pointerIdx++) {
             applyPointerActionToEventsMapping(pointerActions.get(pointerIdx), pointerIdx);
+        }
+
+        final List<W3CItemModel> wheelActions = filterActionsByType(preprocessedItems, ACTION_TYPE_WHEEL);
+        for (final W3CItemModel wheelAction : wheelActions) {
+            applyWheelActionToEventsMapping(wheelAction);
         }
 
         return tokenizedActions;
