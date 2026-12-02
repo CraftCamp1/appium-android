@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [17.0.7](https://github.com/appium/appium-android/compare/appium-adb@17.0.6...appium-adb@17.0.7) (2026-12-02)
+
+### Miscellaneous Chores
+
+* drop workarounds for Android API levels below 26 ([#194](https://github.com/appium/appium-android/issues/194)) ([1eb0783](https://github.com/appium/appium-android/commit/1eb0783f651078dbeec47c3b63fc91b85bbb7f15))
+
+
 ## [17.0.6](https://github.com/appium/appium-android/compare/appium-adb@17.0.5...appium-adb@17.0.6) (2026-11-29)
 
 ### Bug Fixes

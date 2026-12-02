@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.1.7](https://github.com/appium/appium-android/compare/android-apidemos@6.1.6...android-apidemos@6.1.7) (2026-12-02)
+
+### Miscellaneous Chores
+
+* drop workarounds for Android API levels below 26 ([#194](https://github.com/appium/appium-android/issues/194)) ([1eb0783](https://github.com/appium/appium-android/commit/1eb0783f651078dbeec47c3b63fc91b85bbb7f15))
+
+
 ## [6.1.6](https://github.com/appium/appium-android/compare/android-apidemos@6.1.5...android-apidemos@6.1.6) (2026-11-19)
 
 ### Miscellaneous Chores

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [16.1.12](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.11...appium-android-driver@16.1.12) (2026-12-02)
+
+### Miscellaneous Chores
+
+* drop workarounds for Android API levels below 26 ([#194](https://github.com/appium/appium-android/issues/194)) ([1eb0783](https://github.com/appium/appium-android/commit/1eb0783f651078dbeec47c3b63fc91b85bbb7f15))
+
+
 ## [16.1.11](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.10...appium-android-driver@16.1.11) (2026-12-02)
 
 ### Bug Fixes

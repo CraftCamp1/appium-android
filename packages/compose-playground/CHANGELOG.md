@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.2.7](https://github.com/appium/appium-android/compare/compose-playground@1.2.6...compose-playground@1.2.7) (2026-12-02)
+
+### Miscellaneous Chores
+
+* **gradle:** update dependency com.android.application to v9.5.3 ([#190](https://github.com/appium/appium-android/issues/190)) ([cd937d6](https://github.com/appium/appium-android/commit/cd937d64c8a3adad4536be264a08e3fc9b73da67))
+
+
 ## [1.2.6](https://github.com/appium/appium-android/compare/compose-playground@1.2.5...compose-playground@1.2.6) (2026-11-20)
 
 ### Miscellaneous Chores

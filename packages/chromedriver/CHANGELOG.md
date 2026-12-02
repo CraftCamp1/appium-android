@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.2.2](https://github.com/appium/appium-android/compare/appium-chromedriver@11.2.1...appium-chromedriver@11.2.2) (2026-12-02)
+
+### Miscellaneous Chores
+
+* drop workarounds for Android API levels below 26 ([#194](https://github.com/appium/appium-android/issues/194)) ([1eb0783](https://github.com/appium/appium-android/commit/1eb0783f651078dbeec47c3b63fc91b85bbb7f15))
+
+
 ## [11.2.1](https://github.com/appium/appium-android/compare/appium-chromedriver@11.2.0...appium-chromedriver@11.2.1) (2026-12-02)
 
 ### Miscellaneous Chores
