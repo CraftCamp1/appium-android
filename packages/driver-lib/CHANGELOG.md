@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [16.1.11](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.10...appium-android-driver@16.1.11) (2026-12-02)
+
+### Bug Fixes
+
+* **driver-lib:** automatically restore Chromedriver after losing the DevTools connection ([#187](https://github.com/appium/appium-android/issues/187)) ([75d6962](https://github.com/appium/appium-android/commit/75d696259f603563a50a85316892ba7c17432427))
+
+
 ## [16.1.10](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.9...appium-android-driver@16.1.10) (2026-12-02)
 
 **Note:** Version bump only for package appium-android-driver
