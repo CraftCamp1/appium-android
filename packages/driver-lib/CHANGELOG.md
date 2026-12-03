@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [16.1.15](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.14...appium-android-driver@16.1.15) (2026-12-03)
+
+### Bug Fixes
+
+* **driver-lib:** skip CDP probes to devtools sockets with unaccepted connections ([#196](https://github.com/appium/appium-android/issues/196)) ([911a0c4](https://github.com/appium/appium-android/commit/911a0c48dca8d0d0c84a4cd3e8544f2b0b88f41b))
+
+
 ## [16.1.14](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.13...appium-android-driver@16.1.14) (2026-12-03)
 
 **Note:** Version bump only for package appium-android-driver
