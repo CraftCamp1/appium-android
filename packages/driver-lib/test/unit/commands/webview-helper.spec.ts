@@ -198,6 +198,111 @@ describe('Webview Helpers', function () {
         );
         assertPagesRequested();
       });
+
+      describe('and its socket has connections nobody accepts', function () {
+        const header = 'Num       RefCount Protocol Flags    Type St Inode Path\n';
+        const listening = (inode: number, name: string): string =>
+          `0000000000000000: 00000002 00000000 00010000 0001 01 ${inode} @${name}\n`;
+        const queued = (name: string): string =>
+          `0000000000000000: 00000003 00000000 00000000 0001 02     0 @${name}\n`;
+
+        it('then the webview is not asked for its pages', async function () {
+          await getWebviews(
+            frozenApps(),
+            header + listening(1, 'Terrace_devtools_remote') + queued('Terrace_devtools_remote'),
+          );
+          assert.strictEqual(adbExec.callCount, 0);
+        });
+
+        it('then the webview without a process id stays listed', async function () {
+          const unixSockets = header + listening(1, 'Terrace_devtools_remote') + queued('Terrace_devtools_remote');
+          await getWebviews(frozenApps(), unixSockets);
+          const mapping = await webviewHelpers.getWebViewsMapping.bind(driver)({
+            ensureWebviewsHavePages: false,
+            enableWebviewDetailsCollection: false,
+          });
+          assert.deepStrictEqual(
+            mapping.map(({webview}) => webview),
+            ['WEBVIEW_Terrace'],
+          );
+        });
+
+        it('then a webview with a process id is skipped too', async function () {
+          await getWebviews(frozenApps(), pidSockets + queued('webview_devtools_remote_123'));
+          assert.strictEqual(adbExec.callCount, 0);
+        });
+
+        it('then the chromium socket is skipped too', async function () {
+          adbShell = sandbox
+            .stub(adb, 'shell')
+            .resolves(header + listening(1, 'chrome_devtools_remote') + queued('chrome_devtools_remote'));
+          adbExec = sandbox.stub(adb, 'adbExec').rejects(new Error('forward failed'));
+          await webviewHelpers.getWebViewsMapping.bind(driver)({androidDeviceSocket: 'chrome_devtools_remote'});
+          assert.strictEqual(adbExec.callCount, 0);
+        });
+
+        it('then other webviews are still asked for their pages', async function () {
+          await getWebviews(
+            frozenApps(),
+            header +
+              listening(1, 'Terrace_devtools_remote') +
+              queued('Terrace_devtools_remote') +
+              listening(2, 'com.example.app_devtools_remote'),
+          );
+          assert.strictEqual(adbExec.callCount, 1);
+          assert.strictEqual(adbExec.firstCall.args[0][2], 'localabstract:com.example.app_devtools_remote');
+        });
+
+        it('then the webview is asked for its pages if the connection is accepted meanwhile', async function () {
+          const stalledSockets = header + listening(1, 'Terrace_devtools_remote') + queued('Terrace_devtools_remote');
+          const healthySockets = header + listening(1, 'Terrace_devtools_remote');
+          adbShell = sandbox.stub(adb, 'shell');
+          adbShell.onFirstCall().resolves(stalledSockets);
+          adbShell.resolves(healthySockets);
+          adbExec = sandbox.stub(adb, 'adbExec').rejects(new Error('forward failed'));
+          await webviewHelpers.getWebViewsMapping.bind(driver)();
+          assertPagesRequested();
+        });
+
+        it('then an accepted connection does not stall the webview', async function () {
+          const accepted = '0000000000000000: 00000003 00000000 00000000 0001 03 12345 @Terrace_devtools_remote\n';
+          await getWebviews(frozenApps(), header + listening(1, 'Terrace_devtools_remote') + accepted);
+          assertPagesRequested();
+        });
+
+        it('then the sockets are read once if no details are collected', async function () {
+          await getWebviews(
+            frozenApps(),
+            header + listening(1, 'Terrace_devtools_remote') + queued('Terrace_devtools_remote'),
+          );
+          adbShell.resetHistory();
+          await webviewHelpers.getWebViewsMapping.bind(driver)({
+            ensureWebviewsHavePages: false,
+            enableWebviewDetailsCollection: false,
+          });
+          assert.strictEqual(adbShell.callCount, 1);
+        });
+
+        it('then the stalled flag is not exposed in the mapping', async function () {
+          await getWebviews(
+            frozenApps(),
+            header + listening(1, 'Terrace_devtools_remote') + queued('Terrace_devtools_remote'),
+          );
+          const [item] = await webviewHelpers.getWebViewsMapping.bind(driver)({
+            ensureWebviewsHavePages: false,
+            enableWebviewDetailsCollection: false,
+          });
+          assert.ok(!('stalled' in item));
+        });
+
+        it('then queued connections to a non-devtools socket are ignored', async function () {
+          await getWebviews(
+            frozenApps(),
+            pidSockets + queued('some_other_socket') + queued('webview_devtools_remote_999'),
+          );
+          assertPagesRequested();
+        });
+      });
     });
 
     describe('and no webviews exist', function () {
@@ -310,39 +415,32 @@ describe('Webview Helpers', function () {
     });
 
     describe('and stetho socket exists', function () {
-      let webViews: string[];
+      const header = 'Num       RefCount Protocol Flags    Type St Inode Path\n';
+      const stetho = '@stetho_com.google.android.apps.messaging_devtools_remote';
+      let adbExec: sinon.SinonStub;
 
-      beforeEach(function () {
-        stubbedShell = sandbox.stub(adb, 'shell').callsFake(function () {
-          return Promise.resolve(
-            'Num       RefCount Protocol Flags    Type St Inode Path\n' +
-              '0000000000000000: 00000002 00000000 00010000 0001 01  2818 /dev/socket/ss_conn_daemon\n' +
-              '0000000000000000: 00000002 00000000 00010000 0001 01  9231 @mcdaemon\n' +
-              '0000000000000000: 00000002 00000000 00010000 0001 01 245445 @stetho_com.google.android.apps.messaging_devtools_remote\n' +
-              '0000000000000000: 00000002 00000000 00010000 0001 01  2826 /dev/socket/installd\n',
-          );
-        });
+      async function getContexts(unixSockets: string): Promise<string[]> {
+        sandbox.stub(adb, 'shell').resolves(unixSockets);
+        adbExec = sandbox.stub(adb, 'adbExec').rejects(new Error('forward failed'));
+        const mapping = await webviewHelpers.getWebViewsMapping.bind(driver)();
+        return webviewHelpers.parseWebviewNames.bind(driver)(mapping);
+      }
+
+      it('then a stetho socket of a frozen process is not probed', async function () {
+        const webViews = await getContexts(
+          `${header}0000000000000000: 00000002 00000000 00010000 0001 01 245445 ${stetho}\n` +
+            `0000000000000000: 00000003 00000000 00000000 0001 02     0 ${stetho}\n`,
+        );
+        assert.strictEqual(adbExec.callCount, 0);
+        assert.deepStrictEqual(webViews, []);
       });
 
-      describe('and the device socket is not specified', function () {
-        beforeEach(async function () {
-          const webviewsMapping = await webviewHelpers.getWebViewsMapping.bind(driver)({
-            ensureWebviewsHavePages: false,
-            enableWebviewDetailsCollection: false,
-          });
-          webViews = webviewHelpers.parseWebviewNames.bind(driver)(webviewsMapping, {
-            ensureWebviewsHavePages: false,
-          });
-        });
-
-        it('then the unix sockets are queried', function () {
-          assert.strictEqual(stubbedShell.calledOnce, true);
-          assert.deepStrictEqual(stubbedShell.getCall(0).args[0], ['cat', '/proc/net/unix']);
-        });
-
-        it('then the stetho socket is skipped and no webviews are returned', function () {
-          assert.strictEqual(webViews.length, 0);
-        });
+      it('then a stetho socket without CDP pages is not returned', async function () {
+        const webViews = await getContexts(
+          `${header}0000000000000000: 00000002 00000000 00010000 0001 01 245445 ${stetho}\n`,
+        );
+        assert.strictEqual(adbExec.callCount, 1);
+        assert.deepStrictEqual(webViews, []);
       });
     });
   });
