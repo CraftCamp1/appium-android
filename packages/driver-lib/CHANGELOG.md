@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [16.1.17](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.16...appium-android-driver@16.1.17) (2026-12-04)
+
+### Bug Fixes
+
+* **driver-lib:** keep waiting for webviews with pages if waitForWebviewMs is set ([#201](https://github.com/appium/appium-android/issues/201)) ([133d4ca](https://github.com/appium/appium-android/commit/133d4cab1bd5b6c03161a19b18e65e522b10b051))
+
+
 ## [16.1.16](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.15...appium-android-driver@16.1.16) (2026-12-04)
 
 **Note:** Version bump only for package appium-android-driver
