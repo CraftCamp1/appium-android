@@ -20,23 +20,20 @@ package io.appium.uiautomator2.utils.w3c;
  * A single wheel tick. The deltas are in W3C pixels (positive is down/right).
  */
 public class WheelInputEventParams extends InputEventParams {
-    public final float x;
-    public final float y;
+    public final WheelTarget target;
     public final int deltaX;
     public final int deltaY;
 
-    public WheelInputEventParams(long startDelta, float x, float y, int deltaX, int deltaY) {
+    public WheelInputEventParams(long startDelta, WheelTarget target, int deltaX, int deltaY) {
         super();
         this.startDelta = startDelta;
-        this.x = x;
-        this.y = y;
+        this.target = target;
         this.deltaX = deltaX;
         this.deltaY = deltaY;
     }
 
     @Override
     public String toString() {
-        return String.format("%s; x=%s; y=%s; deltaX=%s; deltaY=%s",
-                super.toString(), x, y, deltaX, deltaY);
+        return String.format("%s; deltaX=%s; deltaY=%s", super.toString(), deltaX, deltaY);
     }
 }

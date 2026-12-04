@@ -18,6 +18,7 @@ package io.appium.uiautomator2.utils.w3c;
 
 import android.os.Build;
 import android.os.Bundle;
+import android.graphics.Point;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyCharacterMap;
@@ -31,13 +32,16 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.locks.LockSupport;
 
 import io.appium.uiautomator2.common.exceptions.InvalidArgumentException;
 import io.appium.uiautomator2.common.exceptions.InvalidElementStateException;
+import io.appium.uiautomator2.common.exceptions.MoveTargetOutOfBoundsException;
 import io.appium.uiautomator2.common.exceptions.StaleElementReferenceException;
 import io.appium.uiautomator2.common.exceptions.UiAutomator2Exception;
 import io.appium.uiautomator2.model.internal.CustomUiDevice;
@@ -516,14 +520,15 @@ public class ActionsExecutor {
         boolean result = true;
         for (final WheelInputEventParams event : events) {
             final MotionEvent.PointerCoords coords = new MotionEvent.PointerCoords();
-            coords.x = event.x;
-            coords.y = event.y;
+            final float[] position = resolveWheelPosition(event.target);
+            coords.x = position[0];
+            coords.y = position[1];
             coords.size = 1;
             coords.pressure = 1;
             // Wheel axes are measured in scroll units, which views multiply by the scroll factor.
             // Positive AXIS_VSCROLL scrolls up, but W3C deltaY scrolls down, hence the inversion.
             coords.setAxisValue(MotionEvent.AXIS_HSCROLL, toAxisValue(event.deltaX, horizontalFactor));
-            coords.setAxisValue(MotionEvent.AXIS_VSCROLL, toAxisValue(-event.deltaY, verticalFactor));
+            coords.setAxisValue(MotionEvent.AXIS_VSCROLL, -toAxisValue(event.deltaY, verticalFactor));
             final long eventTime = SystemClock.uptimeMillis();
             // The thread may wake up slightly before the scheduled time
             final long downTime = Math.min(startTimestamp + event.startDelta, eventTime);
@@ -532,6 +537,39 @@ public class ActionsExecutor {
             result &= injectMotionEvent(scrollEvent, eventTime);
         }
         return result;
+    }
+
+    /**
+     * Element positions are calculated here, when the scroll starts, as the element
+     * could have been moved by the previous actions.
+     */
+    private static float[] resolveWheelPosition(WheelTarget target) {
+        final float[] position = target.resolve();
+        final Point displaySize = CustomUiDevice.getInstance().getDisplaySize(
+                Settings.get(CurrentDisplayId.class).getValue());
+        if (position[0] < 0 || position[1] < 0 || position[0] >= displaySize.x || position[1] >= displaySize.y) {
+            throw new MoveTargetOutOfBoundsException(String.format(
+                    "The wheel scroll position (%s, %s) is outside of the display bounds %sx%s",
+                    position[0], position[1], displaySize.x, displaySize.y));
+        }
+        return position;
+    }
+
+    /**
+     * Viewport positions are known upfront, so fail before any action is performed.
+     */
+    private void verifyViewportWheelTargets() {
+        final Set<WheelTarget> verifiedTargets = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (int i = 0; i < actionTokens.size(); i++) {
+            for (final InputEventParams params : actionTokens.eventsAtIndex(i)) {
+                if (params instanceof WheelInputEventParams) {
+                    final WheelTarget target = ((WheelInputEventParams) params).target;
+                    if (target.isViewport() && verifiedTargets.add(target)) {
+                        resolveWheelPosition(target);
+                    }
+                }
+            }
+        }
     }
 
     private static float toAxisValue(int pixels, float scrollFactor) {
@@ -548,6 +586,8 @@ public class ActionsExecutor {
         if (actionTokens.isEmpty()) {
             return true;
         }
+
+        verifyViewportWheelTargets();
 
         boolean result = true;
         final Set<Integer> depressedMetaKeys = new HashSet<>();
