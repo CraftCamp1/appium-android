@@ -168,6 +168,24 @@ export interface ExecTelnetOptions {
   port?: number | string;
 }
 
+export interface ShakeOptions {
+  /**
+   * How far the accelerometer swings from its value at rest, in m/s^2.
+   * 33 by default.
+   */
+  amplitude?: number;
+  /**
+   * How long the shake lasts, in milliseconds. It is rounded to a whole number of swings, one at least.
+   * Twenty swings of `phaseMs` by default (sixteen on API level 30), so 3000 (14400 on API level 30)
+   * with the default `phaseMs`.
+   */
+  durationMs?: number;
+  /**
+   * How long each swing is held, in milliseconds. 150 by default (900 on API level 30).
+   */
+  phaseMs?: number;
+}
+
 export interface EmuVersionInfo {
   /**
    * The actual revision number, for example '30.0.5'
