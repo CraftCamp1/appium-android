@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [17.1.0](https://github.com/appium/appium-android/compare/appium-adb@17.0.7...appium-adb@17.1.0) (2026-12-04)
+
+### Features
+
+* **adb:** add sensorGet and shake emulator helpers ([#200](https://github.com/appium/appium-android/issues/200)) ([b17cba2](https://github.com/appium/appium-android/commit/b17cba2d70a9fd53a2319e7ead28515836f1f0c1))
+
+
 ## [17.0.7](https://github.com/appium/appium-android/compare/appium-adb@17.0.6...appium-adb@17.0.7) (2026-12-02)
 
 ### Miscellaneous Chores
