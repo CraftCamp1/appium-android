@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import {describe, it, beforeEach, afterEach, before} from 'node:test';
 
 import {ADB} from 'appium-adb';
@@ -302,6 +303,141 @@ describe('Webview Helpers', function () {
           );
           assertPagesRequested();
         });
+      });
+    });
+
+    describe('and the wait for webviews with pages is requested', function () {
+      const header = 'Num       RefCount Protocol Flags    Type St Inode Path\n';
+      const stetho = '0000000000000000: 00000002 00000000 00010000 0001 01 1 @stetho_com.example.app_devtools_remote\n';
+      const worker = '0000000000000000: 00000002 00000000 00010000 0001 01 4 @com.example.worker_devtools_remote\n';
+      const broken = '0000000000000000: 00000002 00000000 00010000 0001 01 5 @com.example.broken_devtools_remote\n';
+      const nulls = '0000000000000000: 00000002 00000000 00010000 0001 01 6 @com.example.nulls_devtools_remote\n';
+      const unreachable = '0000000000000000: 00000002 00000000 00010000 0001 01 3 @com.example.app_devtools_remote\n';
+      const webview = '0000000000000000: 00000002 00000000 00010000 0001 01 2 @webview_devtools_remote_123\n';
+      let adbShell: sinon.SinonStub;
+      let servers: http.Server[];
+
+      beforeEach(function () {
+        servers = [];
+        sandbox.stub(adb, 'getProcessNameById').resolves('io.appium.android.apis');
+        sandbox.stub(adb, 'removePortForward').resolves();
+        // The sockets serve different /json/list responses, the unreachable one cannot be forwarded
+        const responses: [string, unknown][] = [
+          ['webview_devtools_remote', [{id: 'page', type: 'page'}]],
+          ['stetho', [{id: 'app', type: 'app'}]],
+          ['worker', [{id: 'worker', type: 'service_worker'}]],
+          ['broken', {error: 'unavailable'}],
+          ['nulls', [null]],
+        ];
+        sandbox.stub(adb, 'adbExec').callsFake(async (args) => {
+          const [, tcpPort, remote] = args as string[];
+          const targets = responses.find(([name]) => remote.includes(name))?.[1];
+          if (targets !== undefined) {
+            const server = http.createServer((_req, res) => res.end(JSON.stringify(targets)));
+            servers.push(server);
+            await new Promise<void>((resolve) =>
+              server.listen(Number(tcpPort.replace('tcp:', '')), '127.0.0.1', resolve),
+            );
+          } else {
+            throw new Error('forward failed');
+          }
+          return '';
+        });
+      });
+
+      afterEach(async function () {
+        await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
+      });
+
+      function socketReads(): number {
+        return adbShell.getCalls().filter(({args}) => (args[0] as string[])[0] === 'cat').length;
+      }
+
+      function stubSockets(...snapshots: string[]): void {
+        adbShell = sandbox.stub(adb, 'shell');
+        for (const [i, snapshot] of snapshots.entries()) {
+          adbShell.onCall(i).resolves(header + snapshot);
+        }
+        adbShell.resolves(header + snapshots[snapshots.length - 1]);
+      }
+
+      it('then it waits past a stetho target until a webview with pages appears', async function () {
+        stubSockets(stetho, stetho + webview);
+        const mapping = await webviewHelpers.getWebViewsMapping.bind(driver)({waitForWebviewMs: 5000});
+        assert.strictEqual(socketReads(), 2);
+        assert.ok(mapping.some(({webview}) => webview === 'WEBVIEW_123'));
+      });
+
+      it('then it waits past an unreachable socket until a webview with pages appears', async function () {
+        stubSockets(unreachable, unreachable + webview);
+        const mapping = await webviewHelpers.getWebViewsMapping.bind(driver)({waitForWebviewMs: 5000});
+        assert.strictEqual(socketReads(), 2);
+        assert.deepStrictEqual(webviewHelpers.parseWebviewNames.bind(driver)(mapping), [
+          'WEBVIEW_io.appium.android.apis',
+        ]);
+      });
+
+      it('then a stetho app target is not returned as a webview', async function () {
+        stubSockets(stetho);
+        const mapping = await webviewHelpers.getWebViewsMapping.bind(driver)();
+        assert.strictEqual(mapping.length, 1);
+        assert.deepStrictEqual(webviewHelpers.parseWebviewNames.bind(driver)(mapping), []);
+        assert.deepStrictEqual(
+          webviewHelpers.parseWebviewNames.bind(driver)(mapping, {ensureWebviewsHavePages: false}),
+          ['WEBVIEW_stetho_com.example.app'],
+        );
+      });
+
+      it('then it waits past a service worker target until a webview with pages appears', async function () {
+        stubSockets(worker, worker + webview);
+        const mapping = await webviewHelpers.getWebViewsMapping.bind(driver)({waitForWebviewMs: 5000});
+        assert.strictEqual(socketReads(), 2);
+        assert.ok(mapping.some(({webview}) => webview === 'WEBVIEW_123'));
+      });
+
+      it('then a service worker target is not returned as a webview', async function () {
+        stubSockets(worker);
+        const mapping = await webviewHelpers.getWebViewsMapping.bind(driver)();
+        assert.deepStrictEqual(webviewHelpers.parseWebviewNames.bind(driver)(mapping), []);
+      });
+
+      it('then malformed target lists do not break the discovery of other webviews', async function () {
+        stubSockets(broken + nulls + webview);
+        const mapping = await webviewHelpers.getWebViewsMapping.bind(driver)();
+        assert.deepStrictEqual(webviewHelpers.parseWebviewNames.bind(driver)(mapping), [
+          'WEBVIEW_io.appium.android.apis',
+        ]);
+      });
+
+      it('then it keeps waiting if only malformed target lists are found', async function () {
+        stubSockets(broken + nulls, broken + nulls + webview);
+        const mapping = await webviewHelpers.getWebViewsMapping.bind(driver)({waitForWebviewMs: 5000});
+        assert.strictEqual(socketReads(), 2);
+        assert.ok(mapping.some(({webview}) => webview === 'WEBVIEW_123'));
+      });
+
+      it('then it returns webviews without pages after the timeout', async function () {
+        stubSockets(unreachable);
+        const mapping = await webviewHelpers.getWebViewsMapping.bind(driver)({waitForWebviewMs: 300});
+        assert.ok(socketReads() > 1);
+        assert.strictEqual(mapping.length, 1);
+        assert.deepStrictEqual(webviewHelpers.parseWebviewNames.bind(driver)(mapping), []);
+      });
+
+      it('then it does not wait if no timeout is set', async function () {
+        stubSockets(unreachable);
+        await webviewHelpers.getWebViewsMapping.bind(driver)();
+        assert.strictEqual(socketReads(), 1);
+      });
+
+      it('then it does not wait for pages if they are not required', async function () {
+        stubSockets(unreachable);
+        await webviewHelpers.getWebViewsMapping.bind(driver)({
+          waitForWebviewMs: 5000,
+          ensureWebviewsHavePages: false,
+          enableWebviewDetailsCollection: false,
+        });
+        assert.strictEqual(socketReads(), 1);
       });
     });
 

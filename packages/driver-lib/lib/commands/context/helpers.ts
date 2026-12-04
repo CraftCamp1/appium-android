@@ -4,12 +4,12 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
-import {util, timing, net as supportNet} from '@appium/support';
+import {util, net as supportNet} from '@appium/support';
 import type {StringRecord} from '@appium/types';
 import {Chromedriver} from 'appium-chromedriver';
 import type {ChromedriverOpts} from 'appium-chromedriver';
 import {errors} from 'appium/driver.js';
-import {sleep, waitForCondition} from 'asyncbox';
+import {ConditionUnmetError, sleep, waitForCondition} from 'asyncbox';
 import axios from 'axios';
 
 import type {AndroidDriver, AndroidDriverOpts} from '../../driver.js';
@@ -82,7 +82,11 @@ const FROZEN_APP_PATTERN = /^\s+\d+:\s+(\d+)\s/;
 // /proc/net/unix columns of a queued, not yet accepted, connection to a listening socket
 const UNIX_SOCKET_NO_FLAGS = '00000000';
 const UNIX_SOCKET_CONNECTING = '02';
+// Target types of /json/list that are usable web pages, unlike e.g. the Stetho 'app' or workers
+const WEB_PAGE_TARGET_TYPES: ReadonlySet<unknown> = new Set(['page', 'webview']);
 const STALL_RECHECK_DELAY_MS = 100;
+const hasWebPages = (pages: unknown): boolean =>
+  Array.isArray(pages) && pages.some((target) => WEB_PAGE_TARGET_TYPES.has((target as {type?: unknown} | null)?.type));
 const DEVTOOLS_PORTS_RANGE = [10900, 11000] as const;
 const DEVTOOLS_PORT_ALLOCATION_GUARD = util.getLockFileGuard(path.resolve(os.tmpdir(), 'android_devtools_port_guard'), {
   timeout: 7,
@@ -126,8 +130,8 @@ export function parseWebviewNames(
 
   const result: string[] = [];
   for (const {webview, pages, proc, webviewName} of webviewsMapping) {
-    if (ensureWebviewsHavePages && !pages?.length) {
-      this.log.info(`Skipping the webview '${webview}' at '${proc}' since it has reported having zero pages`);
+    if (ensureWebviewsHavePages && !hasWebPages(pages)) {
+      this.log.info(`Skipping the webview '${webview}' at '${proc}' since it has reported having no web pages`);
       continue;
     }
     if (webviewName) {
@@ -170,34 +174,41 @@ export async function getWebViewsMapping(this: AndroidDriver, opts: GetWebviewsO
     waitMs = parseInt(`${waitMs}`, 10) || 0;
   }
 
-  let webviewsMapping: WebviewsMapping[];
-  let stalledProcs: Set<string>;
+  let webviewsMapping: WebviewsMapping[] = [];
+  let stalledProcs = new Set<string>();
   // Stalled sockets matter only if the details get collected
   const detectStalled = Boolean(ensureWebviewsHavePages || enableWebviewDetailsCollection);
-  const timer = new timing.Timer().start();
-  do {
-    ({webviews: webviewsMapping, stalled: stalledProcs} = await webviewsFromProcs.bind(this)(
-      androidDeviceSocket,
-      detectStalled,
-    ));
-
-    if (webviewsMapping.length > 0) {
-      break;
+  try {
+    await waitForCondition(
+      async () => {
+        ({webviews: webviewsMapping, stalled: stalledProcs} = await webviewsFromProcs.bind(this)(
+          androidDeviceSocket,
+          detectStalled,
+        ));
+        if (webviewsMapping.length === 0) {
+          this.log.debug('No webviews found yet');
+          return false;
+        }
+        await collectWebviewsDetails.bind(this)(
+          webviewsMapping,
+          {
+            ensureWebviewsHavePages,
+            enableWebviewDetailsCollection,
+            webviewDevtoolsPort,
+          },
+          stalledProcs,
+        );
+        // Stetho and others list non-page targets, so keep waiting for a real web page
+        return !ensureWebviewsHavePages || webviewsMapping.some(({pages}) => hasWebPages(pages));
+      },
+      {waitMs, intervalMs: WEBVIEW_WAIT_INTERVAL_MS},
+    );
+  } catch (e) {
+    // the last scan is returned on timeout
+    if (!(e instanceof ConditionUnmetError)) {
+      throw e;
     }
-
-    this.log.debug(`No webviews found in ${timer.getDuration().asMilliSeconds.toFixed(0)}ms`);
-    await sleep(WEBVIEW_WAIT_INTERVAL_MS);
-  } while (timer.getDuration().asMilliSeconds < Number(waitMs));
-
-  await collectWebviewsDetails.bind(this)(
-    webviewsMapping,
-    {
-      ensureWebviewsHavePages,
-      enableWebviewDetailsCollection,
-      webviewDevtoolsPort,
-    },
-    stalledProcs,
-  );
+  }
 
   for (const webviewMapping of webviewsMapping) {
     const {webview, info} = webviewMapping;
