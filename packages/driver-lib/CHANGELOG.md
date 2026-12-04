@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [16.2.0](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.18...appium-android-driver@16.2.0) (2026-12-04)
+
+### Features
+
+* **driver-lib:** add mobile: sensorGet ([#203](https://github.com/appium/appium-android/issues/203)) ([f3887e6](https://github.com/appium/appium-android/commit/f3887e609362955ea722eccdf40d1e19211aae10))
+
+
 ## [16.1.18](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.17...appium-android-driver@16.1.18) (2026-12-04)
 
 **Note:** Version bump only for package appium-android-driver
