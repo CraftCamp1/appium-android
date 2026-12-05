@@ -521,6 +521,10 @@ public class ActionsExecutor {
         for (final WheelInputEventParams event : events) {
             final MotionEvent.PointerCoords coords = new MotionEvent.PointerCoords();
             final float[] position = resolveWheelPosition(event.target);
+            if (event.deltaX == 0 && event.deltaY == 0) {
+                // Only resolves and validates the target
+                continue;
+            }
             coords.x = position[0];
             coords.y = position[1];
             coords.size = 1;

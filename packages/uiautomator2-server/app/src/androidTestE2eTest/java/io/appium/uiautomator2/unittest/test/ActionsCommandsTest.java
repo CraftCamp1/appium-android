@@ -435,6 +435,18 @@ public class ActionsCommandsTest extends BaseTest {
     }
 
     @Test
+    public void verifyZeroWheelScrollFailsOutsideOfDisplay() {
+        startActivity(".view.List1");
+        waitForElement(By.id("android:id/list"));
+        assertFalse(performActions(toJsonArray("[ {" +
+                "\"type\": \"wheel\"," +
+                "\"id\": \"wheel\"," +
+                "\"actions\": [" +
+                "{\"type\": \"scroll\", \"x\": -1, \"y\": 300, \"deltaX\": 0, \"deltaY\": 0}]" +
+                "} ]")).isSuccessful());
+    }
+
+    @Test
     public void verifyWheelScrollWithMinIntegerDeltaKeepsDirection() {
         startActivity(".view.List1");
         Response list = waitForElement(By.id("android:id/list"));

@@ -868,6 +868,84 @@ public class W3CActionsTokenizationTests {
     }
 
     @Test
+    public void verifyKeyActionsAreAlignedToTicksOfWheel() {
+        final String actionJson = "[ {" +
+                "\"type\": \"key\"," +
+                "\"id\": \"kb\"," +
+                "\"actions\": [{\"type\": \"keyDown\", \"value\": \"a\"}, {\"type\": \"keyUp\", \"value\": \"a\"}]" +
+                "}, {" +
+                "\"type\": \"wheel\"," +
+                "\"id\": \"wheel\"," +
+                "\"actions\": [" +
+                "{\"type\": \"scroll\", \"x\": 10, \"y\": 10, \"deltaX\": 0, \"deltaY\": 10, \"duration\": 200}," +
+                "{\"type\": \"pause\", \"duration\": 0}]" +
+                "} ]";
+        final ActionTokens eventsChain = actionsTokenizer.tokenize(
+                actionsPreprocessor.preprocess(toActionItems(actionJson)));
+        // The modifier must be released after the scroll is finished
+        final List<InputEventParams> atStart = eventsChain.eventsAt(0L);
+        assertThat(atStart.stream().filter(e -> e instanceof KeyInputEventParams).count(), equalTo(1L));
+        final List<InputEventParams> atEnd = eventsChain.eventsAt(200L);
+        assertThat(atEnd.stream().filter(e -> e instanceof KeyInputEventParams).count(), equalTo(1L));
+    }
+
+    @Test
+    public void verifyPointerActionsAreAlignedToTicksOfWheel() {
+        final String actionJson = "[ {" +
+                "\"type\": \"pointer\"," +
+                "\"id\": \"mouse1\"," +
+                "\"parameters\": {\"pointerType\": \"mouse\"}," +
+                "\"actions\": [" +
+                "{\"type\": \"pointerMove\", \"duration\": 0, \"x\": 10, \"y\": 10}," +
+                "{\"type\": \"pointerDown\", \"button\": 0}]" +
+                "}, {" +
+                "\"type\": \"wheel\"," +
+                "\"id\": \"wheel\"," +
+                "\"actions\": [" +
+                "{\"type\": \"scroll\", \"x\": 10, \"y\": 10, \"deltaX\": 0, \"deltaY\": 10, \"duration\": 200}," +
+                "{\"type\": \"pause\", \"duration\": 0}]" +
+                "} ]";
+        final ActionTokens eventsChain = actionsTokenizer.tokenize(
+                actionsPreprocessor.preprocess(toActionItems(actionJson)));
+        final long downs = eventsChain.eventsAt(200L).stream()
+                .filter(e -> e instanceof MotionInputEventParams).count();
+        assertThat(downs, equalTo(1L));
+    }
+
+    @Test
+    public void verifyScrollWithLateFirstPixelStartsWithTargetResolution() {
+        final ActionTokens eventsChain = tokenizeWheelItems(
+                "{\"type\": \"scroll\", \"x\": 10, \"y\": 10, \"deltaX\": 0, \"deltaY\": 1, \"duration\": 1000}");
+        final List<InputEventParams> first = eventsChain.eventsAt(0L);
+        assertThat(first.size(), equalTo(1));
+        final WheelInputEventParams wheel = (WheelInputEventParams) first.get(0);
+        assertThat(wheel.deltaX, equalTo(0));
+        assertThat(wheel.deltaY, equalTo(0));
+    }
+
+    @Test
+    public void verifyZeroScrollStillHasTargetResolutionEvent() {
+        final ActionTokens eventsChain = tokenizeWheelItems(
+                "{\"type\": \"scroll\", \"x\": 10, \"y\": 10, \"deltaX\": 0, \"deltaY\": 0}");
+        assertThat(eventsChain.eventsAt(0L).size(), equalTo(1));
+        assertThat(eventsChain.eventsAt(0L).get(0), is(instanceOf(WheelInputEventParams.class)));
+    }
+
+    @Test(expected = ActionsParseException.class)
+    public void verifyWheelScrollFailsWithTooLongInheritedDuration() {
+        final String actionJson = "[ {" +
+                "\"type\": \"none\"," +
+                "\"id\": \"none1\"," +
+                "\"actions\": [{\"type\": \"pause\", \"duration\": 61000}]" +
+                "}, {" +
+                "\"type\": \"wheel\"," +
+                "\"id\": \"wheel\"," +
+                "\"actions\": [{\"type\": \"scroll\", \"x\": 1, \"y\": 1, \"deltaX\": 0, \"deltaY\": 10}]" +
+                "} ]";
+        actionsTokenizer.tokenize(actionsPreprocessor.preprocess(toActionItems(actionJson)));
+    }
+
+    @Test
     public void verifyScrollDeltasAreRounded() {
         final ActionTokens eventsChain = tokenizeWheelItems(
                 "{\"type\": \"scroll\", \"x\": 1.5, \"y\": 2, \"deltaX\": 10.4, \"deltaY\": -10.6}");

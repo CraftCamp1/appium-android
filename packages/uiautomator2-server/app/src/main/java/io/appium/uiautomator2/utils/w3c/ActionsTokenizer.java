@@ -26,6 +26,7 @@ import com.google.gson.JsonSyntaxException;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import io.appium.uiautomator2.model.AndroidElement;
@@ -66,6 +67,13 @@ public class ActionsTokenizer {
     // Each 20ms of a scroll is tokenized separately, so keep the number of steps reasonable
     private static final long MAX_WHEEL_SCROLL_DURATION_MS = 60_000;
     private ActionTokens tokenizedActions;
+    // Tick start times, only calculated if the chain contains a wheel source
+    @Nullable
+    private long[] tickStarts;
+
+    private long alignToTick(long timeDelta, int tickIdx) {
+        return tickStarts == null ? timeDelta : Math.max(timeDelta, tickStarts[tickIdx]);
+    }
 
     private static long alignDuration(long ms) {
         if (ms <= 0) {
@@ -362,7 +370,9 @@ public class ActionsTokenizer {
         final List<W3CGestureModel> gestures = item.actions;
         long timeDelta = 0;
         long chainEntryPointDelta = 0;
-        for (final W3CGestureModel gesture : gestures) {
+        for (int tickIdx = 0; tickIdx < gestures.size(); tickIdx++) {
+            final W3CGestureModel gesture = gestures.get(tickIdx);
+            timeDelta = alignToTick(timeDelta, tickIdx);
             switch (gesture.type) {
                 case ACTION_ITEM_TYPE_PAUSE:
                     timeDelta += alignDuration(extractDuration(item, gesture));
@@ -491,7 +501,8 @@ public class ActionsTokenizer {
      * input source starts when all the items before it, of any source, are finished.
      * The items without duration last as long as the tick does.
      */
-    private void applyWheelActionToEventsMapping(final W3CItemModel item, final long[] tickStarts) {
+    private void applyWheelActionToEventsMapping(final W3CItemModel item) {
+        final long[] tickStarts = Objects.requireNonNull(this.tickStarts);
         for (int tickIdx = 0; tickIdx < item.actions.size(); tickIdx++) {
             final W3CGestureModel gesture = item.actions.get(tickIdx);
             final long tickStart = tickStarts[tickIdx];
@@ -514,11 +525,13 @@ public class ActionsTokenizer {
                     final int deltaY = extractWheelDelta(item.id, gesture, gesture.deltaY,
                             ACTION_ITEM_DELTA_Y_KEY);
                     final WheelTarget target = extractWheelTarget(item.id, gesture);
-                    if (gesture.duration != null && gesture.duration > MAX_WHEEL_SCROLL_DURATION_MS) {
+                    // The effective duration may be inherited from the tick
+                    final long rawDuration = gesture.duration == null ? tickDuration : gesture.duration;
+                    if (rawDuration > MAX_WHEEL_SCROLL_DURATION_MS) {
                         throw new ActionsParseException(
                             String.format(
-                                "%s key cannot exceed %sms for action item '%s' of action with id '%s'",
-                                ACTION_ITEM_DURATION_KEY, MAX_WHEEL_SCROLL_DURATION_MS, gesture.type, item.id
+                                "The scroll duration %sms cannot exceed %sms for action item '%s' of action with id '%s'",
+                                rawDuration, MAX_WHEEL_SCROLL_DURATION_MS, gesture.type, item.id
                             )
                         );
                     }
@@ -528,7 +541,9 @@ public class ActionsTokenizer {
                     for (long step = 0; step < stepsCount; step++) {
                         final int stepDeltaX = (int) ((deltaX * (step + 1)) / stepsCount - (deltaX * step) / stepsCount);
                         final int stepDeltaY = (int) ((deltaY * (step + 1)) / stepsCount - (deltaY * step) / stepsCount);
-                        if (stepDeltaX == 0 && stepDeltaY == 0) {
+                        // The first event always exists, so the target is resolved and
+                        // validated when the scroll starts, even if it produces no motion
+                        if (step > 0 && stepDeltaX == 0 && stepDeltaY == 0) {
                             continue;
                         }
                         final long stepDelta = tickStart + step * EVENT_INJECTION_DELAY_MS;
@@ -587,6 +602,7 @@ public class ActionsTokenizer {
         boolean isFirstPointerMoveAction = true;
         for (int actionItemIdx = 0; actionItemIdx < gestures.size(); actionItemIdx++) {
             final W3CGestureModel gesture = gestures.get(actionItemIdx);
+            timeDelta = alignToTick(timeDelta, actionItemIdx);
             switch (gesture.type) {
                 case ACTION_ITEM_TYPE_PAUSE: {
                     timeDelta += alignDuration(extractDuration(item, gesture));
@@ -715,6 +731,10 @@ public class ActionsTokenizer {
      */
     public ActionTokens tokenize(List<W3CItemModel> preprocessedItems) {
         tokenizedActions = new ActionTokens();
+        final List<W3CItemModel> wheelActions = filterActionsByType(preprocessedItems, ACTION_TYPE_WHEEL);
+        tickStarts = wheelActions.isEmpty()
+                ? null
+                : calculateTickStarts(calculateTickDurations(preprocessedItems));
 
         final List<W3CItemModel> emptyActions = filterActionsByType(preprocessedItems, ACTION_TYPE_NONE);
         for (final W3CItemModel emptyAction : emptyActions) {
@@ -731,12 +751,8 @@ public class ActionsTokenizer {
             applyPointerActionToEventsMapping(pointerActions.get(pointerIdx), pointerIdx);
         }
 
-        final List<W3CItemModel> wheelActions = filterActionsByType(preprocessedItems, ACTION_TYPE_WHEEL);
-        if (!wheelActions.isEmpty()) {
-            final long[] tickStarts = calculateTickStarts(calculateTickDurations(preprocessedItems));
-            for (final W3CItemModel wheelAction : wheelActions) {
-                applyWheelActionToEventsMapping(wheelAction, tickStarts);
-            }
+        for (final W3CItemModel wheelAction : wheelActions) {
+            applyWheelActionToEventsMapping(wheelAction);
         }
 
         return tokenizedActions;
