@@ -423,6 +423,18 @@ public class ActionsCommandsTest extends BaseTest {
     }
 
     @Test
+    public void verifyWheelScrollFailsWithElementOriginWithoutOffsets() {
+        startActivity(".view.List1");
+        Response list = waitForElement(By.id("android:id/list"));
+        assertFalse(performActions(toJsonArray(String.format("[ {" +
+                "\"type\": \"wheel\"," +
+                "\"id\": \"wheel\"," +
+                "\"actions\": [" +
+                "{\"type\": \"scroll\", \"origin\": \"%s\", \"deltaX\": 0, \"deltaY\": 100}]" +
+                "} ]", list.getElementId()))).isSuccessful());
+    }
+
+    @Test
     public void verifyWheelScrollFailsOutsideOfDisplay() {
         startActivity(".view.List1");
         waitForElement(By.id("android:id/list"));

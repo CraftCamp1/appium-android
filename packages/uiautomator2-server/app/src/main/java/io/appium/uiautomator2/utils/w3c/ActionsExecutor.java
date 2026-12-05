@@ -16,10 +16,13 @@
 
 package io.appium.uiautomator2.utils.w3c;
 
+import android.content.Context;
+import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.graphics.Point;
 import android.os.SystemClock;
+import android.view.Display;
 import android.view.InputDevice;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
@@ -507,10 +510,21 @@ public class ActionsExecutor {
         return result;
     }
 
+    /**
+     * The scroll factors depend on the display density, so use the selected display.
+     */
+    private static Context getDisplayContext() {
+        final Context context = getInstrumentation().getTargetContext();
+        final DisplayManager displayManager = (DisplayManager) context.getSystemService(Context.DISPLAY_SERVICE);
+        final Display display = displayManager == null
+                ? null
+                : displayManager.getDisplay(Settings.get(CurrentDisplayId.class).getValue());
+        return display == null ? context : context.createDisplayContext(display);
+    }
+
     private static boolean executeWheelEvents(List<WheelInputEventParams> events, long startTimestamp,
                                               Set<Integer> depressedMetaKeys) {
-        final ViewConfiguration viewConfiguration = ViewConfiguration.get(
-                getInstrumentation().getTargetContext());
+        final ViewConfiguration viewConfiguration = ViewConfiguration.get(getDisplayContext());
         final float verticalFactor = viewConfiguration.getScaledVerticalScrollFactor();
         final float horizontalFactor = viewConfiguration.getScaledHorizontalScrollFactor();
         final MotionEvent.PointerProperties[] props = {new MotionEvent.PointerProperties()};

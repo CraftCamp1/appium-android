@@ -931,6 +931,22 @@ public class W3CActionsTokenizationTests {
         assertThat(eventsChain.eventsAt(0L).get(0), is(instanceOf(WheelInputEventParams.class)));
     }
 
+    @Test
+    public void verifyKeyItemDurationDoesNotAffectTickDuration() {
+        final String actionJson = "[ {" +
+                "\"type\": \"key\"," +
+                "\"id\": \"kb\"," +
+                "\"actions\": [{\"type\": \"keyDown\", \"value\": \"a\", \"duration\": 61000}]" +
+                "}, {" +
+                "\"type\": \"wheel\"," +
+                "\"id\": \"wheel\"," +
+                "\"actions\": [{\"type\": \"scroll\", \"x\": 1, \"y\": 1, \"deltaX\": 0, \"deltaY\": 10}]" +
+                "} ]";
+        final ActionTokens eventsChain = actionsTokenizer.tokenize(
+                actionsPreprocessor.preprocess(toActionItems(actionJson)));
+        assertThat(eventsChain.maxTimeDelta(), equalTo(0L));
+    }
+
     @Test(expected = ActionsParseException.class)
     public void verifyWheelScrollFailsWithTooLongInheritedDuration() {
         final String actionJson = "[ {" +

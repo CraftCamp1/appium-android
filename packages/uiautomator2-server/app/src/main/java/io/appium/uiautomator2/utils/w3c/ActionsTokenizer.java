@@ -451,23 +451,23 @@ public class ActionsTokenizer {
                 )
             );
         }
+        if (gesture.x == null || gesture.y == null) {
+            throw new ActionsParseException(
+                String.format(
+                    "Both coordinates must be set for action item '%s' of action with id '%s'",
+                    gesture.type, actionId
+                )
+            );
+        }
+        final float offsetX = gesture.x.floatValue();
+        final float offsetY = gesture.y.floatValue();
         if (ACTION_ITEM_ORIGIN_VIEWPORT.equals(origin)) {
-            if (gesture.x == null || gesture.y == null) {
-                throw new ActionsParseException(
-                    String.format(
-                        "Both coordinates must be set for action item '%s' of action with id '%s'",
-                        gesture.type, actionId
-                    )
-                );
-            }
-            return WheelTarget.viewport(gesture.x.floatValue(), gesture.y.floatValue());
+            return WheelTarget.viewport(offsetX, offsetY);
         }
         final String elementId = extractElementId(actionId, gesture, origin);
         // Fail early on unknown elements. The position is only calculated when the scroll starts,
         // because the element could have been moved by the previous actions
         findCachedElement(actionId, gesture.type, elementId);
-        final float offsetX = gesture.x == null ? 0 : gesture.x.floatValue();
-        final float offsetY = gesture.y == null ? 0 : gesture.y.floatValue();
         return WheelTarget.element(() -> {
             final MotionEvent.PointerCoords center = calculateElementCenter(actionId, gesture.type, elementId);
             return new float[]{center.x + offsetX, center.y + offsetY};
@@ -479,8 +479,13 @@ public class ActionsTokenizer {
         final long[] result = new long[ticksCount];
         for (final W3CItemModel item : items) {
             for (int i = 0; i < item.actions.size(); i++) {
-                final Long duration = item.actions.get(i).duration;
-                if (duration != null && duration > 0) {
+                final W3CGestureModel gesture = item.actions.get(i);
+                // Only these items contribute to the tick duration, as per the W3C spec
+                final boolean hasDuration = ACTION_ITEM_TYPE_PAUSE.equals(gesture.type)
+                        || ACTION_ITEM_TYPE_POINTER_MOVE.equals(gesture.type)
+                        || ACTION_ITEM_TYPE_SCROLL.equals(gesture.type);
+                final Long duration = gesture.duration;
+                if (hasDuration && duration != null && duration > 0) {
                     result[i] = Math.max(result[i], alignDuration(duration));
                 }
             }
