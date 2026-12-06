@@ -368,4 +368,90 @@ describe('chromedriver', function () {
       assert.throws(() => utils.getMostRecentChromedriver({}), /empty/);
     });
   });
+
+  describe('stop process cleanup', function () {
+    it('should escalate to SIGKILL and clean up listeners when SIGTERM times out', async function () {
+      const cd = new Chromedriver({allowUnverifiedExecutable: true});
+      sandbox.stub(cd.jwproxy, 'command').resolves({});
+      const stopStub = sandbox.stub();
+      stopStub.onFirstCall().rejects(new Error("Process didn't end after 20000ms"));
+      stopStub.onSecondCall().resolves();
+      const removeAllListeners = sandbox.spy();
+      cd.proc = {
+        isRunning: true,
+        stop: stopStub,
+        removeAllListeners,
+      } as any;
+
+      await cd.stop();
+
+      assert.strictEqual(stopStub.callCount, 2);
+      assert.deepStrictEqual(stopStub.firstCall.args, ['SIGTERM', 20000]);
+      assert.deepStrictEqual(stopStub.secondCall.args, ['SIGKILL', 5000]);
+      assert.strictEqual(removeAllListeners.calledOnce, true);
+      assert.strictEqual(cd.proc, null);
+      assert.strictEqual(cd.state, Chromedriver.STATE_STOPPED);
+    });
+
+    it('should skip SIGKILL and still clean up when process is not running', async function () {
+      const cd = new Chromedriver({allowUnverifiedExecutable: true});
+      sandbox.stub(cd.jwproxy, 'command').resolves({});
+      const stopStub = sandbox.stub().rejects(new Error('Cannot stop process; it is not running'));
+      const removeAllListeners = sandbox.spy();
+      cd.proc = {
+        isRunning: false,
+        stop: stopStub,
+        removeAllListeners,
+      } as any;
+
+      await cd.stop();
+
+      assert.strictEqual(stopStub.callCount, 1);
+      assert.strictEqual(removeAllListeners.calledOnce, true);
+      assert.strictEqual(cd.proc, null);
+    });
+
+    it('should still clean up listeners and proc reference when SIGKILL also fails', async function () {
+      const cd = new Chromedriver({allowUnverifiedExecutable: true});
+      sandbox.stub(cd.jwproxy, 'command').resolves({});
+      const stopStub = sandbox.stub();
+      stopStub.onFirstCall().rejects(new Error("Process didn't end after 20000ms"));
+      stopStub.onSecondCall().rejects(new Error("Process didn't end after 5000ms"));
+      const removeAllListeners = sandbox.spy();
+      cd.proc = {
+        isRunning: true,
+        stop: stopStub,
+        removeAllListeners,
+      } as any;
+
+      await cd.stop();
+
+      assert.strictEqual(stopStub.callCount, 2);
+      assert.strictEqual(removeAllListeners.calledOnce, true);
+      assert.strictEqual(cd.proc, null);
+      assert.strictEqual(cd.state, Chromedriver.STATE_STOPPED);
+    });
+
+    it('should escalate to SIGKILL during start failure cleanup when SIGTERM times out', async function () {
+      const cd = new Chromedriver({allowUnverifiedExecutable: true});
+      cd.on(Chromedriver.EVENT_ERROR, () => {});
+      const stopStub = sandbox.stub();
+      stopStub.onFirstCall().rejects(new Error("Process didn't end after 20000ms"));
+      stopStub.onSecondCall().resolves();
+      const removeAllListeners = sandbox.spy();
+      cd.proc = {
+        isRunning: true,
+        stop: stopStub,
+        removeAllListeners,
+      } as any;
+
+      await assert.rejects((cd as any).handleChromedriverStartFailure(new Error('start failed')), /start failed/);
+
+      assert.strictEqual(stopStub.callCount, 2);
+      assert.deepStrictEqual(stopStub.firstCall.args, ['SIGTERM', 20000]);
+      assert.deepStrictEqual(stopStub.secondCall.args, ['SIGKILL', 5000]);
+      assert.strictEqual(removeAllListeners.calledOnce, true);
+      assert.strictEqual(cd.proc, null);
+    });
+  });
 });

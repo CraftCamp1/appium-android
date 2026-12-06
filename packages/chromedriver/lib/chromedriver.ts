@@ -216,11 +216,7 @@ export class Chromedriver extends events.EventEmitter<ChromedriverEventMap> {
       }
     };
     await runSafeStep(() => this.jwproxy.command('', 'DELETE'));
-    await runSafeStep(async () => {
-      await this.proc?.stop('SIGTERM', 20000);
-      this.proc?.removeAllListeners();
-      this.proc = null;
-    });
+    await this.stopChromedriverProcess();
     this.log.prefix = generateLogPrefix(this);
     if (emitStates) {
       this.changeState(Chromedriver.STATE_STOPPED);
@@ -341,17 +337,40 @@ export class Chromedriver extends events.EventEmitter<ChromedriverEventMap> {
     return message;
   }
 
+  private async stopChromedriverProcess(): Promise<void> {
+    const proc = this.proc;
+    if (!proc) {
+      return;
+    }
+    try {
+      await proc.stop('SIGTERM', 20000);
+    } catch (e) {
+      const err = e as Error;
+      this.log.warn(err.message);
+      this.log.debug(err.stack);
+      if (proc.isRunning) {
+        this.log.warn('Chromedriver did not exit after SIGTERM; force-killing with SIGKILL');
+        try {
+          await proc.stop('SIGKILL', 5000);
+        } catch (killErr) {
+          const ke = killErr as Error;
+          this.log.warn(ke.message);
+          this.log.debug(ke.stack);
+        }
+      }
+    } finally {
+      proc.removeAllListeners();
+      if (this.proc === proc) {
+        this.proc = null;
+      }
+    }
+  }
+
   private async handleChromedriverStartFailure(err: Error, webviewVersion?: string): Promise<never> {
     this.log.debug(err);
     this.emit(Chromedriver.EVENT_ERROR, err);
     // an error does not always mean subprocess has already exited
-    if (this.proc) {
-      try {
-        await this.proc.stop();
-      } catch {}
-    }
-    this.proc?.removeAllListeners();
-    this.proc = null;
+    await this.stopChromedriverProcess();
 
     const message = this.formatChromeVersionMismatchHint(err, webviewVersion) + err.message;
     throw new Error(message);
