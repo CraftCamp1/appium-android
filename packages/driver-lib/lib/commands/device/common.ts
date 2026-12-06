@@ -11,6 +11,7 @@ import {GET_SERVER_LOGS_FEATURE, nativeLogEntryToSeleniumEntry} from '../../util
 import {makeLogcatLevelTransformer} from '../bidi/logcat-level.js';
 import {setMockLocationApp} from '../geolocation.js';
 import {hideKeyboardCompletely, initUnicodeKeyboard} from '../keyboard.js';
+import {unlockWithAdbIfSupported} from '../lock/exports.js';
 import {adjustTimeZone} from '../time.js';
 import type {ADBDeviceInfo, ADBLaunchInfo} from '../types.js';
 import {createBaseADB, prepareEmulator, pushSettingsApp} from './utils.js';
@@ -228,6 +229,11 @@ export async function initDevice(this: AndroidDriver): Promise<void> {
       // It takes 1 second or so even when the device is already awake in a real device.
       await this.adb.waitForDevice();
     }
+    if (!skipUnlock) {
+      // Unlock via ADB before pushing/starting io.appium.settings so post-reboot
+      // locked devices (Direct Boot / secure keyguard) can launch helper services.
+      await unlockWithAdbIfSupported.bind(this)();
+    }
     // pushSettingsApp required before calling ensureDeviceLocale for API Level 24+
 
     // Some feature such as location/wifi are not necessary for all users,
@@ -247,7 +253,7 @@ export async function initDevice(this: AndroidDriver): Promise<void> {
       this.log.info(`'skipSettingsAppReinstall' is set; using the already-installed Appium Settings helper app as-is.`);
     } else {
       const shouldThrowError = Boolean(
-        language || locale || localeScript || unicodeKeyboard || hideKeyboard || disableWindowAnimation || !skipUnlock,
+        language || locale || localeScript || unicodeKeyboard || hideKeyboard || disableWindowAnimation,
       );
       await pushSettingsApp.bind(this)(shouldThrowError);
     }

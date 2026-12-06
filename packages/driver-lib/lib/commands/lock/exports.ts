@@ -96,6 +96,78 @@ export async function mobileUnlock(
 
 // #region Internal Helpers
 
+const ADB_ONLY_UNLOCK_TYPES = new Set<string>([PIN_UNLOCK_KEY_EVENT, PASSWORD_UNLOCK, FINGERPRINT_UNLOCK]);
+const UI_UNLOCK_TYPES = new Set<string>([PIN_UNLOCK, PATTERN_UNLOCK]);
+
+/**
+ * Attempts to unlock a locked device using ADB-only mechanisms that do not require a running
+ * UI automation server (such as `locksettings` fast unlock, key-event PIN, password, or
+ * fingerprint). Returns `false` when no unlock credentials are configured, the screen is
+ * already unlocked, or the configured unlock flow requires UI automation.
+ *
+ * @param caps - Optional capabilities to use for unlocking. If not provided, uses session capabilities.
+ * @returns `true` if the device was unlocked via ADB, `false` if skipped or deferred
+ */
+export async function unlockWithAdbIfSupported(
+  this: AndroidDriver,
+  caps: AndroidDriverCaps | null = null,
+): Promise<boolean> {
+  const capabilities = caps ?? this.opts;
+  if (!capabilities.unlockType && !capabilities.unlockKey) {
+    return false;
+  }
+
+  const {unlockType, unlockStrategy} = capabilities;
+  const isUiAutomatorStrategy = unlockStrategy != null && String(unlockStrategy).toLowerCase() !== 'locksettings';
+  if (isUiAutomatorStrategy && unlockType && UI_UNLOCK_TYPES.has(unlockType)) {
+    this.log.debug(
+      `Deferring '${unlockType}' unlock with strategy '${unlockStrategy}' until automation server startup`,
+    );
+    return false;
+  }
+
+  if (!(await this.adb.isScreenLocked())) {
+    this.log.info('Screen already unlocked, doing nothing');
+    return false;
+  }
+
+  const validated = validateUnlockCapabilities(capabilities);
+  const validatedType = validated.unlockType;
+  if (!validatedType) {
+    throw new Error('unlockType is required after validation');
+  }
+
+  const canFastUnlock = Boolean(
+    validated.unlockKey &&
+    validatedType !== FINGERPRINT_UNLOCK &&
+    !isUiAutomatorStrategy &&
+    (await this.adb.isLockManagementSupported()),
+  );
+
+  if (!canFastUnlock && !ADB_ONLY_UNLOCK_TYPES.has(validatedType)) {
+    this.log.debug(
+      `Deferring '${validatedType}' unlock until automation server startup because ADB lock management is not supported`,
+    );
+    return false;
+  }
+
+  if (canFastUnlock) {
+    await fastUnlock.bind(this)({
+      credential: validated.unlockKey as string,
+      credentialType: toCredentialType(validatedType as UnlockType),
+    });
+  } else {
+    const adbUnlockMap: Record<string, (this: AndroidDriver, caps: AndroidDriverCaps) => Promise<void>> = {
+      [PIN_UNLOCK_KEY_EVENT]: pinUnlockWithKeyEvent,
+      [PASSWORD_UNLOCK]: passwordUnlock,
+      [FINGERPRINT_UNLOCK]: fingerprintUnlock,
+    };
+    await adbUnlockMap[validatedType].bind(this)(validated);
+  }
+  await verifyUnlock.bind(this)(validated.unlockSuccessTimeout);
+  return true;
+}
+
 /**
  * Unlocks the device with the specified capabilities.
  *
