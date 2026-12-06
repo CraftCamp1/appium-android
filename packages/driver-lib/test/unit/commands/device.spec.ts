@@ -571,14 +571,42 @@ describe('Device Helpers', function () {
       await assert.rejects(initDevice.bind(driver)(), /not installed/);
       assert.strictEqual(pushStub.called, false);
     });
+    it('should pass shouldThrowError=true to pushSettingsApp on default no-credentials sessions', async function (t) {
+      const driver = new AndroidDriver();
+      driver.adb = new ADB();
+      driver.opts = {} as any;
+      sandbox.stub(driver.adb, 'startLogcat').onFirstCall();
+      const isScreenLocked = sandbox.stub(driver.adb, 'isScreenLocked');
+      const pushStub = sandbox.stub();
+      const initDevice = await mockInitDevice(t, {
+        pushSettingsApp: pushStub,
+        setMockLocationApp: sandbox.stub().withArgs('io.appium.settings'),
+      });
+      await initDevice.bind(driver)();
+      assert.strictEqual(isScreenLocked.called, false);
+      assert.strictEqual(pushStub.calledOnceWithExactly(true), true);
+    });
+    it('should pass shouldThrowError=true to pushSettingsApp when locale caps are set even with skipUnlock', async function (t) {
+      const driver = new AndroidDriver();
+      driver.adb = new ADB();
+      driver.opts = {language: 'en', locale: 'us', skipUnlock: true} as any;
+      sandbox.stub(driver.adb, 'startLogcat').onFirstCall();
+      const ensureLocaleStub = sandbox.stub(driver, 'ensureDeviceLocale').resolves();
+      const pushStub = sandbox.stub();
+      const initDevice = await mockInitDevice(t, {
+        pushSettingsApp: pushStub,
+        setMockLocationApp: sandbox.stub().withArgs('io.appium.settings'),
+      });
+      await initDevice.bind(driver)();
+      assert.strictEqual(ensureLocaleStub.calledOnceWithExactly('en', 'us', undefined), true);
+      assert.strictEqual(pushStub.calledOnceWithExactly(true), true);
+    });
     it('should unlock via ADB before pushing Settings app when unlock credentials are configured', async function (t) {
       const driver = new AndroidDriver();
       driver.adb = new ADB();
       driver.opts = {unlockType: 'pin', unlockKey: '1234'} as any;
       const callOrder: string[] = [];
-      sandbox.stub(driver.adb, 'waitForDevice').throws();
       sandbox.stub(driver.adb, 'startLogcat').onFirstCall();
-      sandbox.stub(driver, 'ensureDeviceLocale').throws();
       const isScreenLocked = sandbox.stub(driver.adb, 'isScreenLocked');
       isScreenLocked.onFirstCall().resolves(true);
       isScreenLocked.onSecondCall().resolves(false);
@@ -599,16 +627,14 @@ describe('Device Helpers', function () {
       });
       await initDevice.bind(driver)();
       assert.deepStrictEqual(callOrder, ['unlock', 'pushSettingsApp']);
-      assert.strictEqual(pushStub.firstCall.args[0], false);
+      assert.strictEqual(pushStub.calledOnceWithExactly(true), true);
     });
     it('should skip pre-init ADB unlock when skipUnlock is set', async function (t) {
       const driver = new AndroidDriver();
       driver.adb = new ADB();
       driver.opts = {unlockType: 'pin', unlockKey: '1234', skipUnlock: true} as any;
-      sandbox.stub(driver.adb, 'waitForDevice').throws();
       sandbox.stub(driver.adb, 'startLogcat').onFirstCall();
-      sandbox.stub(driver, 'ensureDeviceLocale').throws();
-      const isScreenLocked = sandbox.stub(driver.adb, 'isScreenLocked').throws();
+      const isScreenLocked = sandbox.stub(driver.adb, 'isScreenLocked');
       const pushStub = sandbox.stub();
       const initDevice = await mockInitDevice(t, {
         pushSettingsApp: pushStub,
@@ -622,18 +648,20 @@ describe('Device Helpers', function () {
       const driver = new AndroidDriver();
       driver.adb = new ADB();
       driver.opts = {unlockType: 'pin', unlockKey: '1234', unlockStrategy: 'uiautomator'} as any;
-      sandbox.stub(driver.adb, 'waitForDevice').throws();
       sandbox.stub(driver.adb, 'startLogcat').onFirstCall();
-      sandbox.stub(driver, 'ensureDeviceLocale').throws();
-      const isScreenLocked = sandbox.stub(driver.adb, 'isScreenLocked').throws();
+      const isScreenLocked = sandbox.stub(driver.adb, 'isScreenLocked').resolves(true);
+      const isLockManagementSupported = sandbox.stub(driver.adb, 'isLockManagementSupported');
+      const findElOrEls = sandbox.stub(driver, 'findElOrEls');
       const pushStub = sandbox.stub();
       const initDevice = await mockInitDevice(t, {
         pushSettingsApp: pushStub,
         setMockLocationApp: sandbox.stub().withArgs('io.appium.settings'),
       });
       await initDevice.bind(driver)();
-      assert.strictEqual(isScreenLocked.called, false);
-      assert.strictEqual(pushStub.calledOnceWithExactly(false), true);
+      assert.strictEqual(isScreenLocked.calledOnce, true);
+      assert.strictEqual(isLockManagementSupported.called, false);
+      assert.strictEqual(findElOrEls.called, false);
+      assert.strictEqual(pushStub.calledOnceWithExactly(true), true);
     });
   });
 });

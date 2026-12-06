@@ -96,14 +96,89 @@ export async function mobileUnlock(
 
 // #region Internal Helpers
 
-const ADB_ONLY_UNLOCK_TYPES = new Set<string>([PIN_UNLOCK_KEY_EVENT, PASSWORD_UNLOCK, FINGERPRINT_UNLOCK]);
-const UI_UNLOCK_TYPES = new Set<string>([PIN_UNLOCK, PATTERN_UNLOCK]);
+type UnlockMethod = (this: AndroidDriver, caps: AndroidDriverCaps) => Promise<void>;
+
+type UnlockPlan =
+  | {kind: 'none'}
+  | {kind: 'fast'; credential: string; credentialType: string; validated: AndroidDriverCaps}
+  | {kind: 'adb'; method: UnlockMethod; validated: AndroidDriverCaps}
+  | {kind: 'ui'; method: UnlockMethod; validated: AndroidDriverCaps};
+
+const ADB_UNLOCK_METHODS: Record<string, UnlockMethod> = {
+  [PIN_UNLOCK_KEY_EVENT]: pinUnlockWithKeyEvent,
+  [PASSWORD_UNLOCK]: passwordUnlock,
+  [FINGERPRINT_UNLOCK]: fingerprintUnlock,
+};
+
+const UI_UNLOCK_METHODS: Record<string, UnlockMethod> = {
+  [PIN_UNLOCK]: pinUnlock,
+  [PATTERN_UNLOCK]: patternUnlock,
+};
+
+function hasUnlockCredentials(caps: AndroidDriverCaps): boolean {
+  return Boolean(caps.unlockType || caps.unlockKey);
+}
+
+/**
+ * Resolves how a locked device should be unlocked based on capabilities and device support.
+ */
+async function resolveUnlockPlan(this: AndroidDriver, capabilities: AndroidDriverCaps): Promise<UnlockPlan> {
+  if (!hasUnlockCredentials(capabilities)) {
+    return {kind: 'none'};
+  }
+
+  const validated = validateUnlockCapabilities(capabilities);
+  const {unlockType, unlockKey, unlockStrategy} = validated;
+  if (!unlockType) {
+    throw new Error('unlockType is required after validation');
+  }
+
+  const useLockSettings = unlockStrategy == null || String(unlockStrategy).toLowerCase() === 'locksettings';
+  if (
+    unlockKey &&
+    unlockType !== FINGERPRINT_UNLOCK &&
+    useLockSettings &&
+    (await this.adb.isLockManagementSupported())
+  ) {
+    return {
+      kind: 'fast',
+      credential: unlockKey,
+      credentialType: toCredentialType(unlockType as UnlockType),
+      validated,
+    };
+  }
+
+  if (ADB_UNLOCK_METHODS[unlockType]) {
+    return {kind: 'adb', method: ADB_UNLOCK_METHODS[unlockType], validated};
+  }
+  if (UI_UNLOCK_METHODS[unlockType]) {
+    return {kind: 'ui', method: UI_UNLOCK_METHODS[unlockType], validated};
+  }
+  throw new Error(`Unknown unlock type: ${unlockType}`);
+}
+
+async function executeUnlockPlan(this: AndroidDriver, plan: Exclude<UnlockPlan, {kind: 'none'}>): Promise<void> {
+  if (plan.kind === 'fast') {
+    await fastUnlock.bind(this)({
+      credential: plan.credential,
+      credentialType: plan.credentialType,
+    });
+  } else {
+    await plan.method.bind(this)(plan.validated);
+  }
+  await verifyUnlock.bind(this)(plan.validated.unlockSuccessTimeout);
+}
 
 /**
  * Attempts to unlock a locked device using ADB-only mechanisms that do not require a running
  * UI automation server (such as `locksettings` fast unlock, key-event PIN, password, or
  * fingerprint). Returns `false` when no unlock credentials are configured, the screen is
  * already unlocked, or the configured unlock flow requires UI automation.
+ *
+ * Note: UI-only unlock flows (`pin` or `pattern` with `unlockStrategy: 'uiautomator'`, or when
+ * `adb.isLockManagementSupported()` is `false` such as on API 26) are deferred until the UI
+ * automation server starts and cannot unlock a Direct Boot device before `io.appium.settings`
+ * launches.
  *
  * @param caps - Optional capabilities to use for unlocking. If not provided, uses session capabilities.
  * @returns `true` if the device was unlocked via ADB, `false` if skipped or deferred
@@ -113,16 +188,7 @@ export async function unlockWithAdbIfSupported(
   caps: AndroidDriverCaps | null = null,
 ): Promise<boolean> {
   const capabilities = caps ?? this.opts;
-  if (!capabilities.unlockType && !capabilities.unlockKey) {
-    return false;
-  }
-
-  const {unlockType, unlockStrategy} = capabilities;
-  const isUiAutomatorStrategy = unlockStrategy != null && String(unlockStrategy).toLowerCase() !== 'locksettings';
-  if (isUiAutomatorStrategy && unlockType && UI_UNLOCK_TYPES.has(unlockType)) {
-    this.log.debug(
-      `Deferring '${unlockType}' unlock with strategy '${unlockStrategy}' until automation server startup`,
-    );
+  if (!hasUnlockCredentials(capabilities)) {
     return false;
   }
 
@@ -131,40 +197,17 @@ export async function unlockWithAdbIfSupported(
     return false;
   }
 
-  const validated = validateUnlockCapabilities(capabilities);
-  const validatedType = validated.unlockType;
-  if (!validatedType) {
-    throw new Error('unlockType is required after validation');
-  }
-
-  const canFastUnlock = Boolean(
-    validated.unlockKey &&
-    validatedType !== FINGERPRINT_UNLOCK &&
-    !isUiAutomatorStrategy &&
-    (await this.adb.isLockManagementSupported()),
-  );
-
-  if (!canFastUnlock && !ADB_ONLY_UNLOCK_TYPES.has(validatedType)) {
-    this.log.debug(
-      `Deferring '${validatedType}' unlock until automation server startup because ADB lock management is not supported`,
-    );
+  const plan = await resolveUnlockPlan.bind(this)(capabilities);
+  if (plan.kind === 'none' || plan.kind === 'ui') {
+    if (plan.kind === 'ui') {
+      this.log.debug(
+        `Deferring '${plan.validated.unlockType}' unlock until automation server startup because it requires UI automation`,
+      );
+    }
     return false;
   }
 
-  if (canFastUnlock) {
-    await fastUnlock.bind(this)({
-      credential: validated.unlockKey as string,
-      credentialType: toCredentialType(validatedType as UnlockType),
-    });
-  } else {
-    const adbUnlockMap: Record<string, (this: AndroidDriver, caps: AndroidDriverCaps) => Promise<void>> = {
-      [PIN_UNLOCK_KEY_EVENT]: pinUnlockWithKeyEvent,
-      [PASSWORD_UNLOCK]: passwordUnlock,
-      [FINGERPRINT_UNLOCK]: fingerprintUnlock,
-    };
-    await adbUnlockMap[validatedType].bind(this)(validated);
-  }
-  await verifyUnlock.bind(this)(validated.unlockSuccessTimeout);
+  await executeUnlockPlan.bind(this)(plan);
   return true;
 }
 
@@ -181,7 +224,8 @@ export async function unlockWithOptions(this: AndroidDriver, caps: AndroidDriver
 
   const capabilities = caps ?? this.opts;
   this.log.debug('Screen is locked, trying to unlock');
-  if (!capabilities.unlockType && !capabilities.unlockKey) {
+  const plan = await resolveUnlockPlan.bind(this)(capabilities);
+  if (plan.kind === 'none') {
     this.log.info(
       `Neither 'unlockType' nor 'unlockKey' capability is provided. ` +
         `Assuming the device is locked with a simple lock screen.`,
@@ -198,36 +242,7 @@ export async function unlockWithOptions(this: AndroidDriver, caps: AndroidDriver
     return;
   }
 
-  const validated = validateUnlockCapabilities(capabilities);
-  const {unlockType, unlockKey, unlockStrategy, unlockSuccessTimeout} = validated;
-  if (!unlockType) {
-    throw new Error('unlockType is required after validation');
-  }
-  if (
-    unlockKey &&
-    unlockType !== FINGERPRINT_UNLOCK &&
-    (unlockStrategy == null || String(unlockStrategy)?.toLowerCase() === 'locksettings') &&
-    (await this.adb.isLockManagementSupported())
-  ) {
-    await fastUnlock.bind(this)({
-      credential: unlockKey,
-      credentialType: toCredentialType(unlockType as UnlockType),
-    });
-  } else {
-    const unlockMethodMap: Record<string, (this: AndroidDriver, caps: AndroidDriverCaps) => Promise<void>> = {
-      [PIN_UNLOCK]: pinUnlock,
-      [PIN_UNLOCK_KEY_EVENT]: pinUnlockWithKeyEvent,
-      [PASSWORD_UNLOCK]: passwordUnlock,
-      [PATTERN_UNLOCK]: patternUnlock,
-      [FINGERPRINT_UNLOCK]: fingerprintUnlock,
-    };
-    const unlockMethod = unlockMethodMap[unlockType];
-    if (!unlockMethod) {
-      throw new Error(`Unknown unlock type: ${unlockType}`);
-    }
-    await unlockMethod.bind(this)(capabilities);
-  }
-  await verifyUnlock.bind(this)(unlockSuccessTimeout);
+  await executeUnlockPlan.bind(this)(plan);
 }
 
 // #endregion

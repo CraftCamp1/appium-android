@@ -253,7 +253,7 @@ export async function initDevice(this: AndroidDriver): Promise<void> {
       this.log.info(`'skipSettingsAppReinstall' is set; using the already-installed Appium Settings helper app as-is.`);
     } else {
       const shouldThrowError = Boolean(
-        language || locale || localeScript || unicodeKeyboard || hideKeyboard || disableWindowAnimation,
+        language || locale || localeScript || unicodeKeyboard || hideKeyboard || disableWindowAnimation || !skipUnlock,
       );
       await pushSettingsApp.bind(this)(shouldThrowError);
     }
