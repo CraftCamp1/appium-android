@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import type {ADB} from 'appium-adb';
+import type {ADB, Device, VerboseDevice} from 'appium-adb';
 import {retryInterval} from 'asyncbox';
 import {SETTINGS_HELPER_ID} from 'io.appium.settings';
 import * as semver from 'semver';
@@ -54,81 +54,88 @@ export async function getDeviceInfoFromCaps(this: AndroidDriver): Promise<ADBDev
         throw this.log.errorWithException(`Device ${udid} was not in the list of connected devices`);
       }
       emPort = adb.getPortFromEmulatorString(udid);
-    } else if (this.opts.platformVersion) {
-      this.opts.platformVersion = `${this.opts.platformVersion}`.trim();
-
-      // a platform version was given. lets try to find a device with the same os
-      const platformVersion = semver.coerce(this.opts.platformVersion) || this.opts.platformVersion;
-      this.log.info(`Looking for a device with Android '${String(platformVersion)}'`);
-
-      // in case we fail to find something, give the user a useful log that has
-      // the device udids and os versions so they know what's available
-      const availDevices: string[] = [];
-      let partialMatchCandidate: Record<string, string | semver.SemVer> | undefined;
-      // first try started devices/emulators
-      for (const device of devices) {
-        // direct adb calls to the specific device
-        adb.setDeviceId(device.udid);
-        const rawDeviceOS = await adb.getPlatformVersion();
-        // The device OS could either be a number, like `6.0`
-        // or an abbreviation, like `R`
-        availDevices.push(`${device.udid} (${rawDeviceOS})`);
-        const deviceOS = semver.coerce(rawDeviceOS) || rawDeviceOS;
-        if (!deviceOS) {
-          continue;
-        }
-
-        const semverPV = platformVersion;
-        const semverDO = deviceOS;
-
-        const bothVersionsCanBeCoerced = semver.valid(deviceOS) && semver.valid(platformVersion);
-        const bothVersionsAreStrings = typeof deviceOS === 'string' && typeof platformVersion === 'string';
-        if (
-          (bothVersionsCanBeCoerced && (semverDO as semver.SemVer).version === (semverPV as semver.SemVer).version) ||
-          (bothVersionsAreStrings && deviceOS.toLowerCase() === platformVersion.toLowerCase())
-        ) {
-          // Got an exact match - proceed immediately
-          udid = device.udid;
-          break;
-        } else if (!bothVersionsCanBeCoerced) {
-          // There is no point to check for partial match if either of version numbers is not coercible
-          continue;
-        }
-
-        const pvMajor = (semverPV as semver.SemVer).major;
-        const pvMinor = (semverPV as semver.SemVer).minor;
-        const dvMajor = (semverDO as semver.SemVer).major;
-        const dvMinor = (semverDO as semver.SemVer).minor;
-        if (
-          ((!String(this.opts.platformVersion).includes('.') && pvMajor === dvMajor) ||
-            (pvMajor === dvMajor && pvMinor === dvMinor)) &&
-          // Got a partial match - make sure we consider the most recent
-          // device version available on the host system
-          ((partialMatchCandidate && semver.gt(deviceOS, Object.values(partialMatchCandidate)[0])) ||
-            !partialMatchCandidate)
-        ) {
-          partialMatchCandidate = {[device.udid]: deviceOS};
-        }
-      }
-      if (!udid && partialMatchCandidate) {
-        udid = Object.keys(partialMatchCandidate)[0];
-        adb.setDeviceId(udid);
-      }
-
-      if (!udid) {
-        // we couldn't find anything! quit
-        throw this.log.errorWithException(
-          `Unable to find an active device or emulator ` +
-            `with OS ${this.opts.platformVersion}. The following are available: ` +
-            availDevices.join(', '),
-        );
-      }
-
-      emPort = adb.getPortFromEmulatorString(udid);
     } else {
-      // a udid was not given, grab the first device we see
-      udid = devices[0].udid;
-      emPort = adb.getPortFromEmulatorString(udid);
+      const candidateDevices =
+        devices.length > 1 && this.opts.deviceName?.trim()
+          ? await filterDevicesByName(adb, devices, this.opts.deviceName.trim(), this.log)
+          : devices;
+
+      if (this.opts.platformVersion) {
+        this.opts.platformVersion = `${this.opts.platformVersion}`.trim();
+
+        // a platform version was given. lets try to find a device with the same os
+        const platformVersion = semver.coerce(this.opts.platformVersion) || this.opts.platformVersion;
+        this.log.info(`Looking for a device with Android '${String(platformVersion)}'`);
+
+        // in case we fail to find something, give the user a useful log that has
+        // the device udids and os versions so they know what's available
+        const availDevices: string[] = [];
+        let partialMatchCandidate: Record<string, string | semver.SemVer> | undefined;
+        // first try started devices/emulators
+        for (const device of candidateDevices) {
+          // direct adb calls to the specific device
+          adb.setDeviceId(device.udid);
+          const rawDeviceOS = await adb.getPlatformVersion();
+          // The device OS could either be a number, like `6.0`
+          // or an abbreviation, like `R`
+          availDevices.push(`${device.udid} (${rawDeviceOS})`);
+          const deviceOS = semver.coerce(rawDeviceOS) || rawDeviceOS;
+          if (!deviceOS) {
+            continue;
+          }
+
+          const semverPV = platformVersion;
+          const semverDO = deviceOS;
+
+          const bothVersionsCanBeCoerced = semver.valid(deviceOS) && semver.valid(platformVersion);
+          const bothVersionsAreStrings = typeof deviceOS === 'string' && typeof platformVersion === 'string';
+          if (
+            (bothVersionsCanBeCoerced && (semverDO as semver.SemVer).version === (semverPV as semver.SemVer).version) ||
+            (bothVersionsAreStrings && deviceOS.toLowerCase() === platformVersion.toLowerCase())
+          ) {
+            // Got an exact match - proceed immediately
+            udid = device.udid;
+            break;
+          } else if (!bothVersionsCanBeCoerced) {
+            // There is no point to check for partial match if either of version numbers is not coercible
+            continue;
+          }
+
+          const pvMajor = (semverPV as semver.SemVer).major;
+          const pvMinor = (semverPV as semver.SemVer).minor;
+          const dvMajor = (semverDO as semver.SemVer).major;
+          const dvMinor = (semverDO as semver.SemVer).minor;
+          if (
+            ((!String(this.opts.platformVersion).includes('.') && pvMajor === dvMajor) ||
+              (pvMajor === dvMajor && pvMinor === dvMinor)) &&
+            // Got a partial match - make sure we consider the most recent
+            // device version available on the host system
+            ((partialMatchCandidate && semver.gt(deviceOS, Object.values(partialMatchCandidate)[0])) ||
+              !partialMatchCandidate)
+          ) {
+            partialMatchCandidate = {[device.udid]: deviceOS};
+          }
+        }
+        if (!udid && partialMatchCandidate) {
+          udid = Object.keys(partialMatchCandidate)[0];
+          adb.setDeviceId(udid);
+        }
+
+        if (!udid) {
+          // we couldn't find anything! quit
+          throw this.log.errorWithException(
+            `Unable to find an active device or emulator ` +
+              `with OS ${this.opts.platformVersion}. The following are available: ` +
+              availDevices.join(', '),
+          );
+        }
+
+        emPort = adb.getPortFromEmulatorString(udid);
+      } else {
+        // a udid was not given, grab the first matching device we see
+        udid = candidateDevices[0].udid;
+        emPort = adb.getPortFromEmulatorString(udid);
+      }
     }
   }
 
@@ -322,3 +329,62 @@ export async function initDevice(this: AndroidDriver): Promise<void> {
 
   await Promise.all(setupPromises);
 }
+
+// #region Internal Helpers
+
+function normalizeDeviceIdentifier(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, '');
+}
+
+async function filterDevicesByName(
+  adb: ADB,
+  devices: Device[],
+  deviceName: string,
+  log: AndroidDriver['log'],
+): Promise<Device[]> {
+  const lowerName = deviceName.toLowerCase();
+  const udidMatches = devices.filter((device) => device.udid.toLowerCase() === lowerName);
+  if (udidMatches.length > 0) {
+    return udidMatches;
+  }
+
+  if (typeof adb.getConnectedDevices !== 'function') {
+    return devices;
+  }
+
+  let verboseDevices: VerboseDevice[];
+  try {
+    verboseDevices = await adb.getConnectedDevices({verbose: true});
+  } catch (err) {
+    log.debug(`Unable to query verbose device metadata for deviceName '${deviceName}': ${(err as Error).message}`);
+    return devices;
+  }
+
+  const normalizedName = normalizeDeviceIdentifier(deviceName);
+  const matchingUdids = new Set(
+    verboseDevices
+      .filter((device) =>
+        [device.udid, device.model, device.device, device.product]
+          .filter(Boolean)
+          .some((field) => normalizeDeviceIdentifier(field) === normalizedName),
+      )
+      .map((device) => device.udid),
+  );
+
+  const matched = devices.filter((device) => matchingUdids.has(device.udid));
+  if (matched.length > 0) {
+    log.info(
+      `Matched ${matched.length} connected device(s) for deviceName '${deviceName}': ` +
+        matched.map((d) => d.udid).join(', '),
+    );
+    return matched;
+  }
+
+  log.debug(`No connected device matched deviceName '${deviceName}'; falling back to default device selection`);
+  return devices;
+}
+
+// #endregion

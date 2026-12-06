@@ -342,6 +342,87 @@ describe('Device Helpers', function () {
       assert.strictEqual(emPort, 1234);
     });
   });
+  describe('getDeviceInfoFromCaps with deviceName', function () {
+    const verboseDevices = [
+      {
+        udid: 'emulator-5554',
+        state: 'device',
+        product: 'sdk_gphone64_x86_64',
+        model: 'sdk_gphone64_x86_64',
+        device: 'emu64xa',
+        os: '14',
+      },
+      {udid: 'R58M1234', state: 'device', product: 'dm3qxxx', model: 'SM_S918B', device: 'dm3q', os: '13'},
+      {udid: '1A2B3C4D', state: 'device', product: 'oriole', model: 'Pixel_6', device: 'oriole', os: '13'},
+      {udid: '5E6F7G8H', state: 'device', product: 'oriole', model: 'Pixel_6', device: 'oriole', os: '14'},
+    ];
+
+    function stubVerboseADB(list = verboseDevices) {
+      let curDeviceId = '';
+      const getConnectedDevices = sandbox
+        .stub()
+        .resolves(list.map(({udid, state, product, model, device}) => ({udid, state, product, model, device})));
+      sandbox.stub(ADB, 'createADB').resolves({
+        getDevicesWithRetry: () => Promise.resolve(list.map(({udid, state}) => ({udid, state}))),
+        getConnectedDevices,
+        getPortFromEmulatorString: () => false,
+        setDeviceId: (udid: string) => {
+          curDeviceId = udid;
+        },
+        getPlatformVersion: () => Promise.resolve(list.find((d) => d.udid === curDeviceId)?.os),
+      } as any);
+      return {getConnectedDevices};
+    }
+
+    it('should select a connected device matching model name', async function () {
+      stubVerboseADB();
+      const driver = new AndroidDriver();
+      driver.opts = {deviceName: 'Pixel_6'} as any;
+      const {udid} = await driver.getDeviceInfoFromCaps();
+      assert.strictEqual(udid, '1A2B3C4D');
+    });
+
+    it('should match model names ignoring case, spaces, hyphens, and underscores', async function () {
+      stubVerboseADB();
+      const driver = new AndroidDriver();
+      driver.opts = {deviceName: 'sm-s918b'} as any;
+      const {udid} = await driver.getDeviceInfoFromCaps();
+      assert.strictEqual(udid, 'R58M1234');
+    });
+
+    it('should match by device or product identifier', async function () {
+      stubVerboseADB();
+      const driver = new AndroidDriver();
+      driver.opts = {deviceName: 'dm3q'} as any;
+      const {udid} = await driver.getDeviceInfoFromCaps();
+      assert.strictEqual(udid, 'R58M1234');
+    });
+
+    it('should combine deviceName and platformVersion when multiple devices match deviceName', async function () {
+      stubVerboseADB();
+      const driver = new AndroidDriver();
+      driver.opts = {deviceName: 'Pixel 6', platformVersion: '14'} as any;
+      const {udid} = await driver.getDeviceInfoFromCaps();
+      assert.strictEqual(udid, '5E6F7G8H');
+    });
+
+    it('should fall back to first device when deviceName matches no connected device', async function () {
+      stubVerboseADB();
+      const driver = new AndroidDriver();
+      driver.opts = {deviceName: 'Android Emulator'} as any;
+      const {udid} = await driver.getDeviceInfoFromCaps();
+      assert.strictEqual(udid, 'emulator-5554');
+    });
+
+    it('should skip verbose lookup when only a single device is connected', async function () {
+      const {getConnectedDevices} = stubVerboseADB([verboseDevices[0]]);
+      const driver = new AndroidDriver();
+      driver.opts = {deviceName: 'Pixel 6'} as any;
+      const {udid} = await driver.getDeviceInfoFromCaps();
+      assert.strictEqual(udid, 'emulator-5554');
+      assert.strictEqual(getConnectedDevices.called, false);
+    });
+  });
   describe('createADB', function () {
     let curDeviceId = '';
     let emulatorPort = -1;
