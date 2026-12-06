@@ -601,7 +601,7 @@ describe('Device Helpers', function () {
       assert.strictEqual(ensureLocaleStub.calledOnceWithExactly('en', 'us', undefined), true);
       assert.strictEqual(pushStub.calledOnceWithExactly(true), true);
     });
-    it('should unlock via ADB before pushing Settings app when unlock credentials are configured', async function (t) {
+    it('should unlock via ADB and wait for user unlock before pushing Settings app when unlock credentials are configured', async function (t) {
       const driver = new AndroidDriver();
       driver.adb = new ADB();
       driver.opts = {unlockType: 'pin', unlockKey: '1234'} as any;
@@ -618,6 +618,13 @@ describe('Device Helpers', function () {
       sandbox.stub(driver.adb, 'cycleWakeUp').resolves();
       sandbox.stub(driver.adb, 'dismissKeyguard').resolves();
       sandbox.stub(driver.adb, 'setLockCredential').resolves();
+      sandbox
+        .stub(driver.adb, 'getDeviceProperty')
+        .withArgs('sys.user.0.ce_available')
+        .callsFake(async () => {
+          callOrder.push('waitForUserUnlocked');
+          return 'true';
+        });
       const pushStub = sandbox.stub().callsFake(async () => {
         callOrder.push('pushSettingsApp');
       });
@@ -626,7 +633,7 @@ describe('Device Helpers', function () {
         setMockLocationApp: sandbox.stub().withArgs('io.appium.settings'),
       });
       await initDevice.bind(driver)();
-      assert.deepStrictEqual(callOrder, ['unlock', 'pushSettingsApp']);
+      assert.deepStrictEqual(callOrder, ['unlock', 'waitForUserUnlocked', 'pushSettingsApp']);
       assert.strictEqual(pushStub.calledOnceWithExactly(true), true);
     });
     it('should skip pre-init ADB unlock when skipUnlock is set', async function (t) {
@@ -644,14 +651,54 @@ describe('Device Helpers', function () {
       assert.strictEqual(isScreenLocked.called, false);
       assert.strictEqual(pushStub.calledOnceWithExactly(false), true);
     });
-    it('should defer UI-only unlock strategies until after automation server startup', async function (t) {
+    it('should skip pre-init ADB unlock when skipDeviceInitialization is set', async function (t) {
+      const driver = new AndroidDriver();
+      driver.adb = new ADB();
+      driver.opts = {skipDeviceInitialization: true, unlockType: 'pin', unlockKey: '1234'} as any;
+      sandbox.stub(driver.adb, 'startLogcat').onFirstCall();
+      const isScreenLocked = sandbox.stub(driver.adb, 'isScreenLocked');
+      const pushStub = sandbox.stub();
+      const initDevice = await mockInitDevice(t, {
+        pushSettingsApp: pushStub,
+        setMockLocationApp: sandbox.stub().withArgs('io.appium.settings'),
+      });
+      await initDevice.bind(driver)();
+      assert.strictEqual(isScreenLocked.called, false);
+      assert.strictEqual(pushStub.called, false);
+    });
+    it('should reject initDevice without calling pushSettingsApp when early unlock fails with invalid PIN', async function (t) {
+      const driver = new AndroidDriver();
+      driver.adb = new ADB();
+      driver.opts = {unlockType: 'pin', unlockKey: 'invalid'} as any;
+      sandbox.stub(driver.adb, 'isScreenLocked').resolves(true);
+      const pushStub = sandbox.stub();
+      const initDevice = await mockInitDevice(t, {pushSettingsApp: pushStub});
+      await assert.rejects(initDevice.bind(driver)(), /must only consist of digits/);
+      assert.strictEqual(pushStub.called, false);
+    });
+    it('should reject initDevice without calling pushSettingsApp when early unlock verifyUnlock times out', async function (t) {
+      const driver = new AndroidDriver();
+      driver.adb = new ADB();
+      driver.opts = {unlockType: 'pin', unlockKey: '1234', unlockSuccessTimeout: 0} as any;
+      sandbox.stub(driver.adb, 'isScreenLocked').resolves(true);
+      sandbox.stub(driver.adb, 'isLockManagementSupported').resolves(true);
+      sandbox.stub(driver.adb, 'isLockEnabled').resolves(true);
+      sandbox.stub(driver.adb, 'clearLockCredential').resolves();
+      sandbox.stub(driver.adb, 'cycleWakeUp').resolves();
+      sandbox.stub(driver.adb, 'dismissKeyguard').resolves();
+      sandbox.stub(driver.adb, 'setLockCredential').resolves();
+      const pushStub = sandbox.stub();
+      const initDevice = await mockInitDevice(t, {pushSettingsApp: pushStub});
+      await assert.rejects(initDevice.bind(driver)(), /The device has failed to be unlocked/);
+      assert.strictEqual(pushStub.called, false);
+    });
+    it('should defer UI-only unlock strategies to the later unlock() call', async function (t) {
       const driver = new AndroidDriver();
       driver.adb = new ADB();
       driver.opts = {unlockType: 'pin', unlockKey: '1234', unlockStrategy: 'uiautomator'} as any;
       sandbox.stub(driver.adb, 'startLogcat').onFirstCall();
       const isScreenLocked = sandbox.stub(driver.adb, 'isScreenLocked').resolves(true);
       const isLockManagementSupported = sandbox.stub(driver.adb, 'isLockManagementSupported');
-      const findElOrEls = sandbox.stub(driver, 'findElOrEls');
       const pushStub = sandbox.stub();
       const initDevice = await mockInitDevice(t, {
         pushSettingsApp: pushStub,
@@ -660,7 +707,6 @@ describe('Device Helpers', function () {
       await initDevice.bind(driver)();
       assert.strictEqual(isScreenLocked.calledOnce, true);
       assert.strictEqual(isLockManagementSupported.called, false);
-      assert.strictEqual(findElOrEls.called, false);
       assert.strictEqual(pushStub.calledOnceWithExactly(true), true);
     });
   });

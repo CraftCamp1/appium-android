@@ -11,7 +11,7 @@ import {GET_SERVER_LOGS_FEATURE, nativeLogEntryToSeleniumEntry} from '../../util
 import {makeLogcatLevelTransformer} from '../bidi/logcat-level.js';
 import {setMockLocationApp} from '../geolocation.js';
 import {hideKeyboardCompletely, initUnicodeKeyboard} from '../keyboard.js';
-import {unlockWithAdbIfSupported} from '../lock/exports.js';
+import {unlockWithAdbIfSupported, waitForUserUnlocked} from '../lock/helpers.js';
 import {adjustTimeZone} from '../time.js';
 import type {ADBDeviceInfo, ADBLaunchInfo} from '../types.js';
 import {createBaseADB, prepareEmulator, pushSettingsApp} from './utils.js';
@@ -232,7 +232,9 @@ export async function initDevice(this: AndroidDriver): Promise<void> {
     if (!skipUnlock) {
       // Unlock via ADB before pushing/starting io.appium.settings so post-reboot
       // locked devices (Direct Boot / secure keyguard) can launch helper services.
-      await unlockWithAdbIfSupported.bind(this)();
+      if (await unlockWithAdbIfSupported.bind(this)()) {
+        await waitForUserUnlocked.bind(this)();
+      }
     }
     // pushSettingsApp required before calling ensureDeviceLocale for API Level 24+
 
