@@ -618,13 +618,12 @@ describe('Device Helpers', function () {
       sandbox.stub(driver.adb, 'cycleWakeUp').resolves();
       sandbox.stub(driver.adb, 'dismissKeyguard').resolves();
       sandbox.stub(driver.adb, 'setLockCredential').resolves();
-      sandbox
-        .stub(driver.adb, 'getDeviceProperty')
-        .withArgs('sys.user.0.ce_available')
-        .callsFake(async () => {
-          callOrder.push('waitForUserUnlocked');
-          return 'true';
-        });
+      const shell = sandbox.stub(driver.adb, 'shell');
+      shell.withArgs(['am', 'get-current-user']).resolves('0\n');
+      shell.withArgs(['dumpsys', 'user']).callsFake(async () => {
+        callOrder.push('waitForUserUnlocked');
+        return 'Users:\n  UserInfo{0:Owner:c13}\n    State: RUNNING_UNLOCKED\n';
+      });
       const pushStub = sandbox.stub().callsFake(async () => {
         callOrder.push('pushSettingsApp');
       });

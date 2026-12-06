@@ -11,7 +11,7 @@ import {GET_SERVER_LOGS_FEATURE, nativeLogEntryToSeleniumEntry} from '../../util
 import {makeLogcatLevelTransformer} from '../bidi/logcat-level.js';
 import {setMockLocationApp} from '../geolocation.js';
 import {hideKeyboardCompletely, initUnicodeKeyboard} from '../keyboard.js';
-import {unlockWithAdbIfSupported, waitForUserUnlocked} from '../lock/helpers.js';
+import {FINGERPRINT_UNLOCK, unlockWithAdbIfSupported, waitForUserUnlocked} from '../lock/helpers.js';
 import {adjustTimeZone} from '../time.js';
 import type {ADBDeviceInfo, ADBLaunchInfo} from '../types.js';
 import {createBaseADB, prepareEmulator, pushSettingsApp} from './utils.js';
@@ -233,7 +233,11 @@ export async function initDevice(this: AndroidDriver): Promise<void> {
       // Unlock via ADB before pushing/starting io.appium.settings so post-reboot
       // locked devices (Direct Boot / secure keyguard) can launch helper services.
       if (await unlockWithAdbIfSupported.bind(this)()) {
-        await waitForUserUnlocked.bind(this)();
+        const useLockSettings =
+          this.opts.unlockStrategy == null || String(this.opts.unlockStrategy).toLowerCase() === 'locksettings';
+        const verifyCredential =
+          useLockSettings && this.opts.unlockType !== FINGERPRINT_UNLOCK ? this.opts.unlockKey : undefined;
+        await waitForUserUnlocked.bind(this)(undefined, undefined, verifyCredential);
       }
     }
     // pushSettingsApp required before calling ensureDeviceLocale for API Level 24+

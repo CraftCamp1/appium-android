@@ -21,6 +21,7 @@ import {
   patternUnlock,
   fingerprintUnlock,
   unlockWithAdbIfSupported,
+  parseUserStateFromDumpsys,
   waitForUserUnlocked,
 } from '../../../lib/commands/lock/helpers.js';
 import * as lockHelpers from '../../../lib/commands/lock/helpers.js';
@@ -104,7 +105,7 @@ describe('Lock', function () {
       assert.strictEqual(executeUnlockPlanStub.firstCall.args[0].kind, 'ui');
       assert.strictEqual(executeUnlockPlanStub.firstCall.args[0].method, pinUnlock);
     });
-    it('should fall back to pinUnlockWithKeyEvent if unlockType is pin and lock management is unsupported', async function (t) {
+    it('should call pinUnlock if unlockType is pin and lock management is unsupported', async function (t) {
       sandbox.stub(driver.adb, 'isScreenLocked').onFirstCall().resolves(true);
       sandbox.stub(driver.adb, 'isLockManagementSupported').onCall(0).resolves(false);
       const executeUnlockPlanStub = sandbox.stub();
@@ -114,8 +115,8 @@ describe('Lock', function () {
         unlockKey: '1111',
       } as AndroidDriverCaps);
       assert.strictEqual(executeUnlockPlanStub.calledOnce, true);
-      assert.strictEqual(executeUnlockPlanStub.firstCall.args[0].kind, 'adb');
-      assert.strictEqual(executeUnlockPlanStub.firstCall.args[0].method, pinUnlockWithKeyEvent);
+      assert.strictEqual(executeUnlockPlanStub.firstCall.args[0].kind, 'ui');
+      assert.strictEqual(executeUnlockPlanStub.firstCall.args[0].method, pinUnlock);
     });
     it('should call pinUnlockWithKeyEvent if unlockType is pinWithKeyEvent', async function (t) {
       sandbox.stub(driver.adb, 'isScreenLocked').onCall(0).resolves(true);
@@ -591,72 +592,109 @@ describe('Lock', function () {
     });
   });
 
+  describe('parseUserStateFromDumpsys', function () {
+    const multiUserDump = [
+      'Users:',
+      '  UserInfo{0:Owner:c13} serialNo=0 isPrimary=true',
+      '    Type: android.os.usertype.full.SYSTEM',
+      '    State: RUNNING_LOCKED',
+      '  UserInfo{10:Work profile:1030} serialNo=10',
+      '    Type: android.os.usertype.profile.MANAGED',
+      '    State: RUNNING_UNLOCKED',
+      'Device policy:',
+      '  State: RUNNING_UNLOCKED',
+    ].join('\n');
+
+    it('should return only the specified user state and ignore other users or sections', function () {
+      assert.strictEqual(parseUserStateFromDumpsys(multiUserDump, '0'), 'locked');
+      assert.strictEqual(parseUserStateFromDumpsys(multiUserDump, '10'), 'unlocked');
+      assert.strictEqual(parseUserStateFromDumpsys(multiUserDump, '1'), 'unavailable');
+    });
+
+    it('should stop at the end of a user block when State is absent', function () {
+      const legacyDump = [
+        'Users:',
+        '  UserInfo{0:Owner:13} serialNo=0',
+        '  UserInfo{10:Secondary:10} serialNo=10',
+        '    State: RUNNING_UNLOCKED',
+      ].join('\n');
+      assert.strictEqual(parseUserStateFromDumpsys(legacyDump, '0'), 'unavailable');
+      assert.strictEqual(parseUserStateFromDumpsys(legacyDump, '10'), 'unlocked');
+    });
+  });
+
   describe('waitForUserUnlocked', function () {
-    it('should return immediately when sys.user.0.ce_available is true', async function () {
-      const getDeviceProperty = sandbox
-        .stub(driver.adb, 'getDeviceProperty')
-        .withArgs('sys.user.0.ce_available')
-        .resolves('true');
+    it('should return immediately when current user is RUNNING_UNLOCKED', async function () {
       const shell = sandbox.stub(driver.adb, 'shell');
+      shell.withArgs(['am', 'get-current-user']).resolves('0\n');
+      shell
+        .withArgs(['dumpsys', 'user'])
+        .resolves('Users:\n  UserInfo{0:Owner:c13} serialNo=0\n    State: RUNNING_UNLOCKED\n');
+      const verifyLockCredential = sandbox.stub(driver.adb, 'verifyLockCredential');
       const warn = sandbox.stub(driver.log, 'warn');
-      await waitForUserUnlocked.bind(driver)(100, 10);
-      assert.strictEqual(getDeviceProperty.calledOnce, true);
-      assert.strictEqual(shell.called, false);
+      await waitForUserUnlocked.bind(driver)(100, 10, '1234');
+      assert.strictEqual(shell.calledTwice, true);
+      assert.strictEqual(verifyLockCredential.called, false);
       assert.strictEqual(warn.called, false);
     });
 
-    it('should poll until sys.user.0.ce_available becomes true after RUNNING_UNLOCKING', async function () {
-      const getDeviceProperty = sandbox.stub(driver.adb, 'getDeviceProperty').withArgs('sys.user.0.ce_available');
-      getDeviceProperty.onCall(0).resolves('');
-      getDeviceProperty.onCall(1).resolves('true');
-      const shell = sandbox
-        .stub(driver.adb, 'shell')
-        .withArgs(['dumpsys', 'user'])
-        .resolves('Users:\n  UserInfo{0:Owner:c13} serialNo=0\n    State: RUNNING_UNLOCKING\n');
+    it('should poll only the current user block and ignore another unlocked user', async function () {
+      const shell = sandbox.stub(driver.adb, 'shell');
+      shell.withArgs(['am', 'get-current-user']).resolves('10\n');
+      const dumpsysStub = shell.withArgs(['dumpsys', 'user']);
+      dumpsysStub
+        .onCall(0)
+        .resolves(
+          'Users:\n  UserInfo{0:System:c13}\n    State: RUNNING_UNLOCKED\n  UserInfo{10:Main:413}\n    State: RUNNING_UNLOCKING\n',
+        );
+      dumpsysStub
+        .onCall(1)
+        .resolves(
+          'Users:\n  UserInfo{0:System:c13}\n    State: RUNNING_UNLOCKED\n  UserInfo{10:Main:413}\n    State: RUNNING_UNLOCKED\n',
+        );
       const warn = sandbox.stub(driver.log, 'warn');
       await waitForUserUnlocked.bind(driver)(500, 10);
-      assert.strictEqual(getDeviceProperty.calledTwice, true);
-      assert.strictEqual(shell.calledOnce, true);
+      assert.strictEqual(dumpsysStub.calledTwice, true);
       assert.strictEqual(warn.called, false);
     });
 
-    it('should poll dumpsys user until State: RUNNING_UNLOCKED when ce_available is unset', async function () {
-      sandbox.stub(driver.adb, 'getDeviceProperty').withArgs('sys.user.0.ce_available').resolves('');
-      const shell = sandbox.stub(driver.adb, 'shell').withArgs(['dumpsys', 'user']);
-      shell.onCall(0).resolves('Users:\n  UserInfo{0:Owner:c13}\n    State: RUNNING_LOCKED\n');
-      shell.onCall(1).resolves('Users:\n  UserInfo{0:Owner:c13}\n    State: RUNNING_UNLOCKED\n');
+    it('should invoke verifyLockCredential once when current user remains RUNNING_LOCKED', async function () {
+      const shell = sandbox.stub(driver.adb, 'shell');
+      shell.withArgs(['am', 'get-current-user']).resolves('0\n');
+      const dumpsysStub = shell.withArgs(['dumpsys', 'user']);
+      dumpsysStub.onCall(0).resolves('Users:\n  UserInfo{0:Owner:c13}\n    State: RUNNING_LOCKED\n');
+      dumpsysStub.onCall(1).resolves('Users:\n  UserInfo{0:Owner:c13}\n    State: RUNNING_UNLOCKING\n');
+      dumpsysStub.onCall(2).resolves('Users:\n  UserInfo{0:Owner:c13}\n    State: RUNNING_UNLOCKED\n');
+      sandbox.stub(driver.adb, 'isLockManagementSupported').resolves(true);
+      const verifyLockCredential = sandbox.stub(driver.adb, 'verifyLockCredential').resolves(true);
+      const warn = sandbox.stub(driver.log, 'warn');
+      await waitForUserUnlocked.bind(driver)(500, 10, '1234');
+      assert.strictEqual(verifyLockCredential.calledOnceWithExactly('1234'), true);
+      assert.strictEqual(dumpsysStub.calledThrice, true);
+      assert.strictEqual(warn.called, false);
+    });
+
+    it('should fall back safely when user unlock state is unavailable on older APIs', async function () {
+      const shell = sandbox.stub(driver.adb, 'shell');
+      shell.withArgs(['am', 'get-current-user']).resolves('0\n');
+      shell.withArgs(['dumpsys', 'user']).resolves('Users:\n  UserInfo{0:Owner:13} serialNo=0\n');
       const warn = sandbox.stub(driver.log, 'warn');
       await waitForUserUnlocked.bind(driver)(500, 10);
       assert.strictEqual(shell.calledTwice, true);
       assert.strictEqual(warn.called, false);
     });
 
-    it('should fall back safely when user unlock state is unavailable on older APIs', async function () {
-      sandbox.stub(driver.adb, 'getDeviceProperty').withArgs('sys.user.0.ce_available').resolves('');
-      const shell = sandbox
-        .stub(driver.adb, 'shell')
-        .withArgs(['dumpsys', 'user'])
-        .resolves('Users:\n  UserInfo{0:Owner:13} serialNo=0\n');
-      const warn = sandbox.stub(driver.log, 'warn');
-      await waitForUserUnlocked.bind(driver)(500, 10);
-      assert.strictEqual(shell.calledOnce, true);
-      assert.strictEqual(warn.called, false);
-    });
-
-    it('should fall back safely when adb property and dumpsys queries fail', async function () {
-      sandbox.stub(driver.adb, 'getDeviceProperty').rejects(new Error('getprop failed'));
-      sandbox.stub(driver.adb, 'shell').rejects(new Error('dumpsys failed'));
+    it('should fall back safely when am get-current-user or dumpsys queries fail', async function () {
+      sandbox.stub(driver.adb, 'shell').rejects(new Error('adb shell failed'));
       const warn = sandbox.stub(driver.log, 'warn');
       await waitForUserUnlocked.bind(driver)(500, 10);
       assert.strictEqual(warn.called, false);
     });
 
     it('should warn and continue when waiting for user unlock times out', async function () {
-      sandbox.stub(driver.adb, 'getDeviceProperty').withArgs('sys.user.0.ce_available').resolves('');
-      sandbox
-        .stub(driver.adb, 'shell')
-        .withArgs(['dumpsys', 'user'])
-        .resolves('Users:\n  UserInfo{0:Owner:c13}\n    State: RUNNING_UNLOCKING\n');
+      const shell = sandbox.stub(driver.adb, 'shell');
+      shell.withArgs(['am', 'get-current-user']).resolves('0\n');
+      shell.withArgs(['dumpsys', 'user']).resolves('Users:\n  UserInfo{0:Owner:c13}\n    State: RUNNING_UNLOCKING\n');
       const warn = sandbox.stub(driver.log, 'warn');
       await waitForUserUnlocked.bind(driver)(25, 10);
       assert.strictEqual(warn.calledOnce, true);

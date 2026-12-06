@@ -364,10 +364,18 @@ export async function patternUnlock(this: AndroidDriver, capabilities: AndroidDr
   await sleep(UNLOCK_WAIT_TIME);
 }
 
+export interface ResolveUnlockPlanOptions {
+  allowPinKeyEventFallback?: boolean;
+}
+
 /**
  * Resolves how a locked device should be unlocked based on capabilities and device support.
  */
-export async function resolveUnlockPlan(this: AndroidDriver, capabilities: AndroidDriverCaps): Promise<UnlockPlan> {
+export async function resolveUnlockPlan(
+  this: AndroidDriver,
+  capabilities: AndroidDriverCaps,
+  opts: ResolveUnlockPlanOptions = {},
+): Promise<UnlockPlan> {
   if (!hasUnlockCredentials(capabilities)) {
     return {kind: 'none'};
   }
@@ -393,9 +401,9 @@ export async function resolveUnlockPlan(this: AndroidDriver, capabilities: Andro
     };
   }
 
-  if (unlockType === PIN_UNLOCK && useLockSettings) {
-    // On API levels without `locksettings` support (e.g. API 26), fall back to key-event PIN
-    // so the default `pin` unlock still works via ADB without requiring UI automation.
+  if (opts.allowPinKeyEventFallback && unlockType === PIN_UNLOCK && useLockSettings) {
+    // On API levels without `locksettings` support (e.g. API 26), pre-init unlock falls back
+    // to key-event PIN so default `pin` unlock can run via ADB before UI automation starts.
     return {kind: 'adb', method: pinUnlockWithKeyEvent, validated};
   }
   if (ADB_UNLOCK_METHODS[unlockType]) {
@@ -432,7 +440,8 @@ export async function executeUnlockPlan(this: AndroidDriver, plan: Exclude<Unloc
  * `pattern` when `adb.isLockManagementSupported()` is `false` such as on API 26) are deferred
  * to the later `unlock()` call and cannot unlock a Direct Boot device before
  * `io.appium.settings` launches. When `unlockType` is `pin` with the default/`locksettings`
- * strategy and lock management is unsupported, this falls back to ADB `pinWithKeyEvent`.
+ * strategy and lock management is unsupported, this pre-init path falls back to ADB
+ * `pinWithKeyEvent` (while `unlock()` / `mobile: unlock` keep using UI `pinUnlock`).
  *
  * @param caps - Optional capabilities to use for unlocking. If not provided, uses session capabilities.
  * @returns `true` if the device was unlocked via ADB, `false` if skipped or deferred
@@ -451,7 +460,7 @@ export async function unlockWithAdbIfSupported(
     return false;
   }
 
-  const plan = await resolveUnlockPlan.bind(this)(capabilities);
+  const plan = await resolveUnlockPlan.bind(this)(capabilities, {allowPinKeyEventFallback: true});
   if (plan.kind === 'ui') {
     this.log.debug(
       `Deferring '${plan.validated.unlockType}' unlock to the later unlock() call because it requires UI automation`,
@@ -467,32 +476,100 @@ export async function unlockWithAdbIfSupported(
   return true;
 }
 
+export type CurrentUserUnlockState = 'unlocked' | 'unlocking' | 'locked' | 'unavailable';
+
 /**
- * Waits for the Android user to reach an unlocked state (CE storage available /
- * `RUNNING_UNLOCKED`) after an early ADB unlock, because `locksettings clear --old` triggers
- * `unlockUser` asynchronously in Android.
+ * Parses the `State:` line belonging to the specified user ID from `dumpsys user` output.
+ * Stops scanning as soon as the user's indented block ends so states from other users
+ * (e.g. work profiles or secondary users) or unrelated sections are never matched.
+ */
+export function parseUserStateFromDumpsys(dumpsysOutput: string, userId: string): CurrentUserUnlockState {
+  if (!/^\d+$/.test(userId)) {
+    return 'unavailable';
+  }
+  const lines = dumpsysOutput.split(/\r?\n/);
+  const userHeaderPattern = new RegExp(`^(\\s*)UserInfo\\{${userId}:`);
+  let userIndent: number | null = null;
+
+  for (const line of lines) {
+    if (userIndent === null) {
+      const match = userHeaderPattern.exec(line);
+      if (match) {
+        userIndent = match[1].length;
+      }
+      continue;
+    }
+
+    if (line.trim() !== '') {
+      const currentIndent = line.length - line.trimStart().length;
+      if (currentIndent <= userIndent) {
+        break;
+      }
+    }
+
+    const stateMatch = /\bState:\s*(RUNNING_UNLOCKED|RUNNING_UNLOCKING|RUNNING_LOCKED)\b/.exec(line);
+    if (stateMatch) {
+      switch (stateMatch[1]) {
+        case 'RUNNING_UNLOCKED':
+          return 'unlocked';
+        case 'RUNNING_UNLOCKING':
+          return 'unlocking';
+        case 'RUNNING_LOCKED':
+          return 'locked';
+      }
+    }
+  }
+
+  return 'unavailable';
+}
+
+/**
+ * Waits for the current Android user (from `am get-current-user`) to reach `RUNNING_UNLOCKED`
+ * in `dumpsys user` after an early ADB unlock.
  *
- * Falls back immediately when neither `sys.user.0.ce_available` nor `dumpsys user` reports
- * Direct Boot user states (e.g. on older Android APIs), and logs a warning on timeout so
- * initialization can still proceed.
+ * On older Android releases (e.g. API 27–32), `locksettings clear --old` triggers `unlockUser`
+ * asynchronously. On Android 14+, `LockSettingsService.setLockCredential` only unlocks the CE
+ * key without calling `ActivityManager.unlockUser2` (which runs on the `locksettings verify`
+ * path). When the current user is still `RUNNING_LOCKED` and a locksettings credential is
+ * provided, this invokes `adb.verifyLockCredential()` once before continuing to poll.
+ *
+ * Returns immediately when the current user's state is unavailable from `am get-current-user` /
+ * `dumpsys user` (e.g. on older Android APIs), and logs a warning on timeout so initialization
+ * can still proceed.
  *
  * @param timeoutMs - Maximum time in milliseconds to wait (default: 10000)
  * @param intervalMs - Polling interval in milliseconds (default: 500)
+ * @param verifyCredential - Optional lock credential to verify once if the user stays `RUNNING_LOCKED`
  */
 export async function waitForUserUnlocked(
   this: AndroidDriver,
   timeoutMs: number = USER_UNLOCK_WAIT_TIMEOUT_MS,
   intervalMs: number = USER_UNLOCK_POLL_INTERVAL_MS,
+  verifyCredential?: string,
 ): Promise<void> {
+  const userId = await getCurrentUserId.bind(this)();
+  if (!userId) {
+    this.log.debug('Current user ID is unavailable from am get-current-user; skipping wait for user unlock');
+    return;
+  }
+
+  let verifyAttempted = false;
   try {
     await waitForCondition(
       async () => {
-        const state = await checkUserUnlockedState.bind(this)();
+        const state = await checkCurrentUserUnlockedState.bind(this)(userId);
         if (state === 'unavailable') {
-          this.log.debug('User unlock state is unavailable from getprop/dumpsys; skipping wait for CE storage');
+          this.log.debug(`User ${userId} unlock state is unavailable from dumpsys user; skipping wait`);
           return true;
         }
-        return state === 'unlocked';
+        if (state === 'unlocked') {
+          return true;
+        }
+        if (state === 'locked' && verifyCredential && !verifyAttempted) {
+          verifyAttempted = true;
+          await triggerUserUnlockViaVerify.bind(this)(verifyCredential);
+        }
+        return false;
       },
       {
         waitMs: timeoutMs,
@@ -501,7 +578,7 @@ export async function waitForUserUnlocked(
     );
   } catch {
     this.log.warn(
-      `Timed out after ${timeoutMs}ms waiting for user credential-encrypted storage to unlock; ` +
+      `Timed out after ${timeoutMs}ms waiting for user ${userId} credential-encrypted storage to unlock; ` +
         `continuing device initialization`,
     );
   }
@@ -513,34 +590,35 @@ function hasUnlockCredentials(caps: AndroidDriverCaps): boolean {
   return Boolean(caps.unlockType || caps.unlockKey);
 }
 
-async function checkUserUnlockedState(this: AndroidDriver): Promise<'unlocked' | 'locked' | 'unavailable'> {
+async function getCurrentUserId(this: AndroidDriver): Promise<string | null> {
   try {
-    const ceAvailable = (await this.adb.getDeviceProperty('sys.user.0.ce_available')).trim().toLowerCase();
-    if (ceAvailable === 'true') {
-      return 'unlocked';
-    }
-    if (ceAvailable === 'false' || ceAvailable === '0') {
-      return 'locked';
-    }
+    const raw = (await this.adb.shell(['am', 'get-current-user'])).trim();
+    return /^\d+$/.test(raw) ? raw : null;
   } catch (err) {
-    this.log.debug(
-      `Unable to read 'sys.user.0.ce_available' property: ${(err as Error).message}. Checking 'dumpsys user'.`,
-    );
+    this.log.debug(`Unable to determine current user via 'am get-current-user': ${(err as Error).message}`);
+    return null;
   }
+}
 
+async function checkCurrentUserUnlockedState(this: AndroidDriver, userId: string): Promise<CurrentUserUnlockState> {
   try {
     const dumpsysUser = await this.adb.shell(['dumpsys', 'user']);
-    if (/\bState:\s*RUNNING_UNLOCKED\b/.test(dumpsysUser)) {
-      return 'unlocked';
-    }
-    if (/\bState:\s*RUNNING_(?:LOCKED|UNLOCKING)\b/.test(dumpsysUser)) {
-      return 'locked';
-    }
+    return parseUserStateFromDumpsys(dumpsysUser, userId);
   } catch (err) {
     this.log.debug(`Unable to read 'dumpsys user' output: ${(err as Error).message}`);
+    return 'unavailable';
   }
+}
 
-  return 'unavailable';
+async function triggerUserUnlockViaVerify(this: AndroidDriver, credential: string): Promise<void> {
+  try {
+    if (await this.adb.isLockManagementSupported()) {
+      this.log.debug('User is still RUNNING_LOCKED after fast unlock; invoking locksettings verify');
+      await this.adb.verifyLockCredential(credential);
+    }
+  } catch (err) {
+    this.log.debug(`locksettings verify fallback did not complete: ${(err as Error).message}`);
+  }
 }
 
 /**
