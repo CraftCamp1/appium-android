@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.0.10](https://github.com/appium/appium-android/compare/@appium/xpath2-processor@2.0.9...@appium/xpath2-processor@2.0.10) (2026-12-13)
+
+### Bug Fixes
+
+* **xpath2-processor:** round half way values towards positive infinity in fn:round ([#229](https://github.com/appium/appium-android/issues/229)) ([7083803](https://github.com/appium/appium-android/commit/70838032fb6a9d1659946ae56f5fc60b5f9e5b85))
+
+
 ## [2.0.9](https://github.com/appium/appium-android/compare/@appium/xpath2-processor@2.0.8...@appium/xpath2-processor@2.0.9) (2026-12-12)
 
 ### Bug Fixes
