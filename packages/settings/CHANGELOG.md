@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.2.22](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.21...io.appium.settings@9.2.22) (2026-12-13)
+
+### Bug Fixes
+
+* **settings:** stop the logcat monitor when the GPS cache refresh request fails ([#227](https://github.com/appium/appium-android/issues/227)) ([27a3699](https://github.com/appium/appium-android/commit/27a3699c7047f29d3b10f5fc01fadabee8f64b7b))
+
+
 ## [9.2.21](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.20...io.appium.settings@9.2.21) (2026-12-12)
 
 **Note:** Version bump only for package io.appium.settings
