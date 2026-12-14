@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.7.12](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.11...appium-uiautomator2-server@11.7.12) (2026-12-14)
+
+### Miscellaneous Chores
+
+* **wrapper:** update gradle to v9.9.4 ([#245](https://github.com/appium/appium-android/issues/245)) ([7e04e20](https://github.com/appium/appium-android/commit/7e04e20c67dee8de1e505d89daa6bbad5aa11f0c))
+
+
 ## [11.7.11](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.10...appium-uiautomator2-server@11.7.11) (2026-12-13)
 
 **Note:** Version bump only for package appium-uiautomator2-server
