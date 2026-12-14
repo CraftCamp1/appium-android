@@ -1,0 +1,215 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import {describe, it, beforeEach, afterEach} from 'node:test';
+import type {TestContext} from 'node:test';
+
+import * as support from '@appium/support';
+import {ADB} from 'appium-adb';
+import {errors} from 'appium/driver.js';
+import sinon from 'sinon';
+
+import type * as ImageInjectionModule from '../../../lib/commands/image-injection.js';
+import {prepareEmulatorForImageInjection} from '../../../lib/commands/image-injection.js';
+import {AndroidDriver} from '../../../lib/driver.js';
+import {importFresh, mockModule} from '../mock-module-helper.js';
+
+const IMAGE_INJECTION_PATH = '../../../lib/commands/image-injection.js';
+
+const {default: _supportDefault, ...supportNamedExports} = support;
+
+async function mockImageInjection(t: TestContext, tempDirPathStub: sinon.SinonStub) {
+  mockModule(t, '@appium/support', {
+    ...supportNamedExports,
+    tempDir: {...support.tempDir, path: tempDirPathStub},
+  });
+  return await importFresh<typeof ImageInjectionModule>(IMAGE_INJECTION_PATH, import.meta.url);
+}
+
+describe('image injection', function () {
+  let driver: AndroidDriver;
+  const sandbox = sinon.createSandbox();
+
+  beforeEach(function () {
+    driver = new AndroidDriver();
+    driver.adb = new ADB();
+    driver.opts = {} as any;
+  });
+
+  afterEach(function () {
+    sandbox.restore();
+  });
+
+  describe('prepareEmulatorForImageInjection', function () {
+    it('returns false without touching the filesystem when injectedImageProperties is unset', async function () {
+      const existsStub = sandbox.stub(support.fs, 'exists');
+      const result = await prepareEmulatorForImageInjection.call(driver, '/sdk');
+
+      assert.strictEqual(result, false);
+      assert.strictEqual(existsStub.called, false);
+    });
+
+    it('returns false without rewriting when existing config already matches', async function () {
+      driver.opts = {
+        injectedImageProperties: {
+          size: {scaleX: 2, scaleY: 3},
+          position: {x: 1, y: 2, z: -3},
+          rotation: {x: 10, y: 20, z: 30},
+        },
+      } as any;
+      const configPath = path.resolve('/sdk', 'emulator', 'resources', 'Toren1BD.posters');
+      sandbox.stub(support.fs, 'exists').withArgs(configPath).resolves(true);
+      sandbox
+        .stub(support.fs, 'readFile')
+        .withArgs(configPath, 'utf8')
+        .resolves('poster table\nsize 2 3\nposition 1 2 -3\nrotation 10 20 30\n');
+      const writeStub = sandbox.stub(support.fs, 'writeFile');
+
+      const result = await prepareEmulatorForImageInjection.call(driver, '/sdk');
+
+      assert.strictEqual(result, false);
+      assert.strictEqual(writeStub.called, false);
+    });
+
+    it('updates existing config using property defaults for omitted fields', async function () {
+      driver.opts = {
+        injectedImageProperties: {
+          size: {scaleX: 2.5},
+        },
+      } as any;
+      const configPath = path.resolve('/sdk', 'emulator', 'resources', 'Toren1BD.posters');
+      sandbox.stub(support.fs, 'exists').withArgs(configPath).resolves(true);
+      sandbox.stub(support.fs, 'readFile').withArgs(configPath, 'utf8').resolves('poster wall\n');
+      const writeStub = sandbox.stub(support.fs, 'writeFile').resolves();
+
+      const result = await prepareEmulatorForImageInjection.call(driver, '/sdk');
+
+      assert.strictEqual(result, true);
+      assert.strictEqual(writeStub.callCount, 1);
+      assert.strictEqual(writeStub.firstCall.args[0], configPath);
+      const written = String(writeStub.firstCall.args[1]);
+      // Current update branch indents size/position/rotation with 4 spaces (see #242).
+      const expected = [
+        'poster wall',
+        'size 2 2',
+        'position -0.807 0.320 5.316',
+        'rotation 0 -150 0',
+        'default poster.png',
+        '',
+        'poster table',
+        '    size 2.5 1',
+        '    position 0 0 -1.5',
+        '    rotation 0 0 0',
+        '    ',
+      ].join('\n');
+      assert.strictEqual(written, expected);
+      assert.strictEqual(writeStub.firstCall.args[2], 'utf-8');
+    });
+
+    // Tracked in #242: update branch indents size/position/rotation with 4 spaces.
+    it('does not rewrite when fed its own updated config', {todo: true}, async function () {
+      driver.opts = {
+        injectedImageProperties: {
+          size: {scaleX: 2.5},
+        },
+      } as any;
+      const configPath = path.resolve('/sdk', 'emulator', 'resources', 'Toren1BD.posters');
+      sandbox.stub(support.fs, 'exists').withArgs(configPath).resolves(true);
+      const readStub = sandbox.stub(support.fs, 'readFile');
+      readStub.withArgs(configPath, 'utf8').resolves('poster wall\n');
+      const writeStub = sandbox.stub(support.fs, 'writeFile').resolves();
+
+      const firstResult = await prepareEmulatorForImageInjection.call(driver, '/sdk');
+      assert.strictEqual(firstResult, true);
+
+      const written = String(writeStub.firstCall.args[1]);
+      readStub.withArgs(configPath, 'utf8').resolves(written);
+      const secondResult = await prepareEmulatorForImageInjection.call(driver, '/sdk');
+      assert.strictEqual(secondResult, false);
+      assert.strictEqual(writeStub.callCount, 1);
+    });
+
+    it('writes the default payload when the config file does not exist yet', async function () {
+      driver.opts = {
+        injectedImageProperties: {},
+      } as any;
+      const configPath = path.resolve('/sdk', 'emulator', 'resources', 'Toren1BD.posters');
+      sandbox.stub(support.fs, 'exists').withArgs(configPath).resolves(false);
+      const writeStub = sandbox.stub(support.fs, 'writeFile').resolves();
+
+      const result = await prepareEmulatorForImageInjection.call(driver, '/sdk');
+
+      assert.strictEqual(result, true);
+      assert.strictEqual(writeStub.callCount, 1);
+      assert.strictEqual(writeStub.firstCall.args[0], configPath);
+      const written = String(writeStub.firstCall.args[1]);
+      const expectedDefault = [
+        'poster wall',
+        'size 2 2',
+        'position -0.807 0.320 5.316',
+        'rotation 0 -150 0',
+        'default poster.png',
+        '',
+        'poster table',
+        'size 1 1',
+        'position 0 0 -1.5',
+        'rotation 0 0 0',
+        '',
+      ].join('\n');
+      assert.strictEqual(written, expectedDefault);
+      assert.strictEqual(writeStub.firstCall.args[2], 'utf-8');
+    });
+  });
+
+  describe('mobileInjectEmulatorCameraImage', function () {
+    it('rejects on non-emulator devices', async function () {
+      sandbox.stub(driver, 'isEmulator').returns(false);
+
+      await assert.rejects(driver.mobileInjectEmulatorCameraImage('iVBORw0KGgo='), /only available on emulators/);
+    });
+
+    it('rejects non-string or too-short payloads with InvalidArgumentError', async function () {
+      sandbox.stub(driver, 'isEmulator').returns(true);
+
+      await assert.rejects(
+        driver.mobileInjectEmulatorCameraImage(null as unknown as string),
+        (err: unknown) => err instanceof errors.InvalidArgumentError,
+      );
+      await assert.rejects(
+        driver.mobileInjectEmulatorCameraImage('abcd'),
+        (err: unknown) => err instanceof errors.InvalidArgumentError,
+      );
+    });
+
+    it('rejects non-PNG payloads with InvalidArgumentError', async function () {
+      sandbox.stub(driver, 'isEmulator').returns(true);
+      const jpegPayload = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]).toString('base64');
+
+      await assert.rejects(
+        driver.mobileInjectEmulatorCameraImage(jpegPayload),
+        (err: unknown) => err instanceof errors.InvalidArgumentError && /base64-encoded \.PNG/.test(err.message),
+      );
+    });
+
+    it('writes decoded PNG bytes to a hashed temp path and injects it via emulator console', async function (t) {
+      sandbox.stub(driver, 'isEmulator').returns(true);
+      const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      const payload = pngBytes.toString('base64');
+      const expectedHash = crypto.createHash('sha1').update(pngBytes).digest('hex');
+      const tmpImagePath = `/tmp/${expectedHash}.png`;
+
+      const tempDirPathStub = sandbox.stub().resolves(tmpImagePath);
+      const {mobileInjectEmulatorCameraImage} = await mockImageInjection(t, tempDirPathStub);
+      const writeStub = sandbox.stub(support.fs, 'writeFile').resolves();
+      const execEmuStub = sandbox.stub(driver.adb, 'execEmuConsoleCommand').resolves();
+
+      await mobileInjectEmulatorCameraImage.call(driver, payload);
+
+      assert.deepStrictEqual(tempDirPathStub.firstCall.args, [{prefix: expectedHash, suffix: '.png'}]);
+      assert.strictEqual(writeStub.callCount, 1);
+      assert.strictEqual(writeStub.firstCall.args[0], tmpImagePath);
+      assert.deepStrictEqual(writeStub.firstCall.args[1], pngBytes);
+      assert.deepStrictEqual(execEmuStub.firstCall.args, [`virtualscene-image table ${tmpImagePath}`]);
+    });
+  });
+});
