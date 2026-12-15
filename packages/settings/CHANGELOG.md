@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.2.24](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.23...io.appium.settings@9.2.24) (2026-12-15)
+
+### Bug Fixes
+
+* **settings:** make the recordings cleanup independent of the adb shell quoting default ([#248](https://github.com/appium/appium-android/issues/248)) ([8b75c65](https://github.com/appium/appium-android/commit/8b75c655197d68c0306eda893d7b3d0f49d6acb8))
+
+
 ## [9.2.23](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.22...io.appium.settings@9.2.23) (2026-12-14)
 
 ### Miscellaneous Chores
