@@ -110,7 +110,9 @@ export class MediaProjectionRecorder {
    * Cleans up old recording files.
    */
   async cleanup(): Promise<void> {
-    await this.adb.shell([`rm -f ${RECORDINGS_ROOT}/*`]);
+    // A quoted `${ROOT}/*` is a literal file name, so the glob stays unquoted in a constant script
+    // and the path is its parameter. Explicit quoting keeps it independent of the adb default.
+    await this.adb.shell(['sh', '-c', 'rm -f "$1"/*', 'sh', RECORDINGS_ROOT], {quoteArgs: true});
   }
 
   /**
