@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.2.10](https://github.com/appium/appium-android/compare/appium-chromedriver@11.2.9...appium-chromedriver@11.2.10) (2026-12-17)
+
+### Miscellaneous Chores
+
+* **chromedriver:** ChromeDriver Bump to v159.0.8154.107 ([#251](https://github.com/appium/appium-android/issues/251)) ([84daf74](https://github.com/appium/appium-android/commit/84daf74a33a634c0662a30bed024e7c25bda5208))
+
+
 ## [11.2.9](https://github.com/appium/appium-android/compare/appium-chromedriver@11.2.8...appium-chromedriver@11.2.9) (2026-12-12)
 
 ### Miscellaneous Chores
