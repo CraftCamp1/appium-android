@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.7.13](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.12...appium-uiautomator2-server@11.7.13) (2026-12-17)
+
+**Note:** Version bump only for package appium-uiautomator2-server
+
+
+
+
+
 ## [11.7.12](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.11...appium-uiautomator2-server@11.7.12) (2026-12-14)
 
 ### Miscellaneous Chores

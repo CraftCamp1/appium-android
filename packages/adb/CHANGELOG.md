@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.0.0](https://github.com/appium/appium-android/compare/appium-adb@17.3.3...appium-adb@18.0.0) (2026-12-17)
+
+### ⚠ BREAKING CHANGES
+
+* **adb:** &#x60;quoteArgs&#x60; now defaults to &#x60;true&#x60;. Callers that pass a
+shell expression (pipes, globs, redirects, &#x60;&amp;&amp;&#x60;, command substitution)
+must either pass &#x60;quoteArgs: false&#x60; or split the command into an
+argument array, optionally wrapped as &#x60;[&#x27;sh&#x27;, &#x27;-c&#x27;, script, &#x27;sh&#x27;, ...values]&#x60;.
+
+### Features
+
+* **adb:** quote shell arguments by default ([#250](https://github.com/appium/appium-android/issues/250)) ([157a646](https://github.com/appium/appium-android/commit/157a6465792708e64db43c991b416f03ba8defcc))
+
+
 ## [17.3.3](https://github.com/appium/appium-android/compare/appium-adb@17.3.2...appium-adb@17.3.3) (2026-12-12)
 
 ### Bug Fixes
