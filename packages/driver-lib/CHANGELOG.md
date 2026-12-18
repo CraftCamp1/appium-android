@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [17.0.2](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.1...appium-android-driver@17.0.2) (2026-12-18)
+
+### Bug Fixes
+
+* **driver-lib:** stop rewriting the image injection config on every call ([#253](https://github.com/appium/appium-android/issues/253)) ([9eca613](https://github.com/appium/appium-android/commit/9eca613aca82c438e9c7597fc1dbc54019641638))
+
+
 ## [17.0.1](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.0...appium-android-driver@17.0.1) (2026-12-18)
 
 **Note:** Version bump only for package appium-android-driver
