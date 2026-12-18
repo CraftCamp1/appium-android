@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.7.15](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.14...appium-uiautomator2-server@11.7.15) (2026-12-18)
+
+### Miscellaneous Chores
+
+* **gradle:** update gradle-dependencies ([#255](https://github.com/appium/appium-android/issues/255)) ([001949b](https://github.com/appium/appium-android/commit/001949bb219372431216e9447ed45d7378dfae6b))
+
+
 ## [11.7.14](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.13...appium-uiautomator2-server@11.7.14) (2026-12-18)
 
 ### Bug Fixes
