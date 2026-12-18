@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 
-import {fs, tempDir} from '@appium/support';
+import {fs, tempDir, util} from '@appium/support';
 import {errors} from 'appium/driver.js';
 
 import type {AndroidDriverConstraints} from '../constraints.js';
@@ -24,11 +24,12 @@ rotation 0 -150 0
 default poster.png
 
 poster table`;
-const DEFAULT_CONFIG_PAYLOAD = `${DEFAULT_CONFIG_PAYLOAD_PREFIX}
-size 1 1
-position 0 0 -1.5
-rotation 0 0 0
-`;
+// The `injectedImageProperties` groups and keys, with the default value of each
+const POSTER_TABLE_DEFAULTS = {
+  size: {scaleX: 1, scaleY: 1},
+  position: {x: 0, y: 0, z: -1.5},
+  rotation: {x: 0, y: 0, z: 0},
+} as const;
 const PNG_MAGIC = '89504e47';
 const PNG_MAGIC_LENGTH = 4;
 
@@ -40,6 +41,8 @@ const PNG_MAGIC_LENGTH = 4;
  * @returns Promise that resolves to `true` if emulator services restart is needed
  * to load the updated config or `false` if the current config is already up to date
  * or does not need to be updated
+ * @throws {errors.InvalidArgumentError} If an `injectedImageProperties` group is not an object,
+ * or one of its values is neither a finite number nor a string containing one.
  */
 export async function prepareEmulatorForImageInjection(this: AndroidDriver, sdkRoot: string): Promise<boolean> {
   const {injectedImageProperties: props} = this.opts;
@@ -47,26 +50,24 @@ export async function prepareEmulatorForImageInjection(this: AndroidDriver, sdkR
     return false;
   }
 
-  const size = `size ${props.size?.scaleX ?? 1} ${props.size?.scaleY ?? 1}`;
-  const position = `position ${props.position?.x ?? 0} ${props.position?.y ?? 0} ${props.position?.z ?? -1.5}`;
-  const rotation = `rotation ${props.rotation?.x ?? 0} ${props.rotation?.y ?? 0} ${props.rotation?.z ?? 0}`;
-  const strProps = `${size}\n${position}\n${rotation}`;
+  const size = `size ${toPosterValue(props, 'size', 'scaleX')} ${toPosterValue(props, 'size', 'scaleY')}`;
+  const position =
+    `position ${toPosterValue(props, 'position', 'x')} ${toPosterValue(props, 'position', 'y')} ` +
+    `${toPosterValue(props, 'position', 'z')}`;
+  const rotation =
+    `rotation ${toPosterValue(props, 'rotation', 'x')} ${toPosterValue(props, 'rotation', 'y')} ` +
+    `${toPosterValue(props, 'rotation', 'z')}`;
+  const payload = `${DEFAULT_CONFIG_PAYLOAD_PREFIX}\n${size}\n${position}\n${rotation}\n`;
   const configPath = path.resolve(sdkRoot, ...EMULATOR_RESOURCES_ROOT, CONFIG_NAME);
-  if (await fs.exists(configPath)) {
-    const configPayload = await fs.readFile(configPath, 'utf8');
-    if (configPayload.includes(strProps)) {
-      this.log.info(`The image injection config at '${configPath}' is already up to date. Doing nothing`);
-      return false;
-    }
-    const updatedPayload = `${DEFAULT_CONFIG_PAYLOAD_PREFIX}
-    ${size}
-    ${position}
-    ${rotation}
-    `;
-    await fs.writeFile(configPath, updatedPayload, 'utf-8');
-  } else {
-    await fs.writeFile(configPath, DEFAULT_CONFIG_PAYLOAD, 'utf-8');
+  // Whole lines are compared, so 'rotation 0 0 0' does not match 'rotation 0 0 0.5'
+  if (
+    (await fs.exists(configPath)) &&
+    readPosterTableLines(await fs.readFile(configPath, 'utf8'))?.join('\n') === [size, position, rotation].join('\n')
+  ) {
+    this.log.info(`The image injection config at '${configPath}' is already up to date. Doing nothing`);
+    return false;
   }
+  await fs.writeFile(configPath, payload, 'utf-8');
   this.log.info(
     `The image injection config at '${configPath}' has been successfully updated with ` +
       `${size}, ${position}, ${rotation}. ` +
@@ -116,6 +117,65 @@ export async function mobileInjectEmulatorCameraImage(this: AndroidDriver, paylo
 }
 
 // #region Internal helpers
+
+/**
+ * Non-numeric values would produce an invalid posters config, so they are rejected
+ * before anything is written. Numeric strings (e.g. '10') are written as numbers.
+ */
+function toPosterValue<G extends keyof typeof POSTER_TABLE_DEFAULTS>(
+  props: object,
+  group: G,
+  key: keyof (typeof POSTER_TABLE_DEFAULTS)[G] & string,
+): number {
+  const defaultValue = (POSTER_TABLE_DEFAULTS[group] as Record<string, number>)[key];
+  const groupValue: unknown = (props as Record<string, unknown>)[group];
+  if (groupValue === undefined || groupValue === null) {
+    return defaultValue;
+  }
+  if (!util.isPlainObject(groupValue)) {
+    throw new errors.InvalidArgumentError(
+      `The 'injectedImageProperties.${group}' value must be an object. ` +
+        `${JSON.stringify(groupValue)} has been provided instead`,
+    );
+  }
+  const value = groupValue[key];
+  if (value === undefined || value === null) {
+    return defaultValue;
+  }
+  const numericValue = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  if (typeof numericValue !== 'number' || !Number.isFinite(numericValue)) {
+    throw new errors.InvalidArgumentError(
+      `The 'injectedImageProperties.${group}.${key}' value must be a finite number. ` +
+        `${typeof value === 'number' ? value : JSON.stringify(value)} has been provided instead`,
+    );
+  }
+  return numericValue;
+}
+
+/**
+ * Returns the non-blank lines of the `poster table` section without trailing whitespace.
+ * A BOM, CRLF line endings and other poster sections are ignored.
+ * Returns `null` if the config has no `poster table` section or more than one.
+ */
+function readPosterTableLines(config: string): string[] | null {
+  let tableLines: string[] | null = null;
+  let isInTable = false;
+  for (const rawLine of config.replace(/^\uFEFF/, '').split('\n')) {
+    const line = rawLine.trimEnd();
+    if (/^poster\s/.test(line)) {
+      isInTable = line.slice('poster'.length).trim() === 'table';
+      if (isInTable) {
+        if (tableLines) {
+          return null;
+        }
+        tableLines = [];
+      }
+    } else if (isInTable && line) {
+      tableLines?.push(line);
+    }
+  }
+  return tableLines;
+}
 
 function calculateImageHash(buffer: Buffer): string {
   const hasher = crypto.createHash('sha1');
