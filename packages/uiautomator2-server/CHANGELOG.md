@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.7.14](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.13...appium-uiautomator2-server@11.7.14) (2026-12-18)
+
+### Bug Fixes
+
+* **uiautomator2-server:** stop class chain walks at a cycle of children ([#257](https://github.com/appium/appium-android/issues/257)) ([c9f0b87](https://github.com/appium/appium-android/commit/c9f0b8787aacf5216d400dfe1622bc483a842f06))
+
+
 ## [11.7.13](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.12...appium-uiautomator2-server@11.7.13) (2026-12-17)
 
 **Note:** Version bump only for package appium-uiautomator2-server
