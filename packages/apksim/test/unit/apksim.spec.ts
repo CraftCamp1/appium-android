@@ -354,6 +354,35 @@ describe('ApkSim on a supported host', function () {
 
     const component = 'org.demo/.Test';
 
+    for (const options of [
+      undefined,
+      {},
+      {app: process.execPath, appPackage: 'demo'},
+      {app: missingCli},
+      {appPackage: '--help'},
+      {appPackage: 'demo', appActivity: 'demo/.Main'},
+      {appPackage: 'demo', profile: '--fresh'},
+      {appPackage: 'demo', appActivity: ''},
+      {appPackage: 'demo', window: 'yes'},
+      {appPackage: 'demo', onStderrLine: 'x'},
+      {appPackage: 'demo', env: null},
+      {appPackage: 'demo', env: []},
+      {appPackage: 'demo', env: {'bad=key': 'value'}},
+      {appPackage: 'demo', env: {key: 123}},
+      {appPackage: 'demo', timeoutSeconds: -1},
+      {appPackage: 'demo', onStdoutLine: true},
+    ]) {
+      it(`startApp() rejects ${inspect(options)} before spawning`, async function (t) {
+        const start = t.mock.method(SubProcess.prototype, 'start', async () => {});
+        await assert.rejects(sim.startApp(options as never), ApkSimArgumentError);
+        assert.equal(start.mock.callCount(), 0);
+      });
+    }
+
+    it('validates launch options before accessing the APK', async function () {
+      await assert.rejects(sim.startApp({app: missingCli, timeoutSeconds: -1}), /timeoutSeconds/);
+    });
+
     it('wraps errors starting an instrumentation process', async function (t) {
       const cause = new Error('spawn failed');
       t.mock.method(SubProcess.prototype, 'start', async () => {

@@ -4,7 +4,7 @@ import {type logger, timing, util} from '@appium/support';
 import {SubProcess} from 'teen_process';
 
 import {ApkSimCommandError} from '../errors.js';
-import type {ApkSimOptions, InstrumentationOptions, InstrumentationRun} from '../types.js';
+import type {ApkSimOptions, LaunchOptions, ApkSimRun} from '../types.js';
 
 const STOP_GRACE_MS = 1000;
 const MAX_OUTPUT_BYTES = 8 * util.MiB;
@@ -16,8 +16,12 @@ export interface CliContext extends Required<ApkSimOptions> {
   readonly log: Log;
 }
 
-type LineHandlers = Pick<InstrumentationOptions, 'onStdoutLine' | 'onStderrLine'>;
-type OutputHandler = (stdout: string, stderr: string) => void;
+type LineHandlers = Pick<LaunchOptions, 'onStdoutLine' | 'onStderrLine'>;
+interface ProcessOptions {
+  env?: LaunchOptions['env'];
+  lines?: LineHandlers;
+  output?: (stdout: string, stderr: string) => void;
+}
 
 /** Output and termination status for a short-lived command. */
 export interface CommandResult {
@@ -34,17 +38,18 @@ export async function startProcess(
   {androidCli, log}: CliContext,
   command: string,
   args: string[],
-  output: OutputHandler | LineHandlers,
-): Promise<InstrumentationRun> {
+  {env, lines, output}: ProcessOptions,
+): Promise<ApkSimRun> {
   log.debug(`Starting Android CLI command '${command}'`);
   const proc = new SubProcess(androidCli, args, {
     detached: true,
-    env: {...process.env, ANDROID_CLI_APKSIM: '1'},
+    env: {...process.env, ...env, ANDROID_CLI_APKSIM: '1'},
   });
-  if (typeof output === 'function') {
+  if (output) {
     proc.on('output', output);
-  } else {
-    attachLineHandlers(proc, output, log);
+  }
+  if (lines) {
+    attachLineHandlers(proc, lines, log);
   }
 
   const started = proc.start(0);
@@ -72,14 +77,16 @@ export async function exec(sim: CliContext, args: string[], command: string): Pr
   let stdout = '';
   let stderr = '';
   let size = 0;
-  const run = await startProcess(sim, command, args, (out, err) => {
-    size += Buffer.byteLength(out) + Buffer.byteLength(err);
-    if (size > MAX_OUTPUT_BYTES) {
-      aborted.resolve(`Output exceeded ${util.toReadableSizeString(MAX_OUTPUT_BYTES)}`);
-      return;
-    }
-    stdout += out;
-    stderr += err;
+  const run = await startProcess(sim, command, args, {
+    output(out, err) {
+      size += Buffer.byteLength(out) + Buffer.byteLength(err);
+      if (size > MAX_OUTPUT_BYTES) {
+        aborted.resolve(`Output exceeded ${util.toReadableSizeString(MAX_OUTPUT_BYTES)}`);
+        return;
+      }
+      stdout += out;
+      stderr += err;
+    },
   });
   const timer = setTimeout(() => aborted.resolve(`Timed out after ${timeout} ms`), timeout);
   const result = await Promise.race([aborted.promise, run.exited]).finally(() => clearTimeout(timer));
@@ -111,13 +118,13 @@ function attachLineHandlers(proc: SubProcess, {onStdoutLine, onStderrLine}: Line
   }
 }
 
-function watchProcess(proc: SubProcess, command: string, log: Log): InstrumentationRun | undefined {
+function watchProcess(proc: SubProcess, command: string, log: Log): ApkSimRun | undefined {
   const child = proc.proc;
   if (!child?.pid || child.pid <= 1) {
     return;
   }
   const pid = child.pid;
-  const exited: InstrumentationRun['exited'] = new Promise((resolve) => {
+  const exited: ApkSimRun['exited'] = new Promise((resolve) => {
     child.once('close', (code, signal) => resolve({code, signal}));
   });
 
@@ -151,7 +158,7 @@ function watchProcess(proc: SubProcess, command: string, log: Log): Instrumentat
 }
 
 // Internal cleanup must preserve the original failure. Explicit stop() still rejects.
-async function stopQuietly(log: Log, run?: InstrumentationRun): Promise<void> {
+async function stopQuietly(log: Log, run?: ApkSimRun): Promise<void> {
   try {
     await run?.stop();
   } catch (err) {

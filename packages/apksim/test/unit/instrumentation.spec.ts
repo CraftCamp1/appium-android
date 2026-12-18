@@ -11,7 +11,7 @@ function assertStopped(pid: number) {
   assert.throws(() => process.kill(pid, 0), {code: 'ESRCH'});
 }
 
-describe('instrumentation', {skip: !ApkSim.isSupportedPlatform()}, function () {
+describe('simulator processes', {skip: !ApkSim.isSupportedPlatform()}, function () {
   let dir: string;
   let sim: ApkSim;
 
@@ -38,6 +38,77 @@ describe('instrumentation', {skip: !ApkSim.isSupportedPlatform()}, function () {
       await fs.rimraf(dir);
     }
   });
+
+  for (const target of ['APK', 'package']) {
+    it(`launches a headless ${target} and stops it`, async function (t) {
+      const app = path.join(dir, 'demo app.apk');
+      await fs.writeFile(app, '');
+      const output = Promise.withResolvers<string>();
+      const run = await sim.startApp({
+        ...(target === 'APK' ? {app} : {appPackage: 'org.example'}),
+        appActivity: '.Main$Nested',
+        profile: 'tablet',
+        timeoutSeconds: 30,
+        onStdoutLine: output.resolve,
+      });
+      t.after(() => run.stop());
+      assert.deepEqual(JSON.parse(await output.promise), [
+        '--no-metrics',
+        'apksim',
+        '--',
+        ...(target === 'APK' ? [app] : ['run', 'org.example']),
+        '--instance',
+        'demo',
+        '--activity',
+        '.Main$Nested',
+        '--profile',
+        'tablet',
+        '--headless',
+        '--timeout',
+        '30',
+      ]);
+      await run.stop();
+      assert.equal(run.process.isRunning, false);
+    });
+  }
+
+  it('launches a windowed app without --headless', async function (t) {
+    const output = Promise.withResolvers<string>();
+    const run = await sim.startApp({
+      appPackage: 'org.example',
+      window: true,
+      onStdoutLine: output.resolve,
+    });
+    t.after(() => run.stop());
+    assert.deepEqual(JSON.parse(await output.promise), [
+      '--no-metrics',
+      'apksim',
+      '--',
+      'run',
+      'org.example',
+      '--instance',
+      'demo',
+      '--window',
+    ]);
+  });
+
+  for (const method of ['startApp', 'startInstrumentation'] as const) {
+    it(`scopes environment overrides to the ${method} process`, async function (t) {
+      const output = Promise.withResolvers<string>();
+      const original = process.env.APKSIM_FIXTURE_VALUE;
+      const options = {
+        env: {APKSIM_FIXTURE_VALUE: 'child', ANDROID_CLI_APKSIM: '0'},
+        onStdoutLine: output.resolve,
+      };
+      const run =
+        method === 'startApp'
+          ? await sim.startApp({appPackage: 'org.example.env', ...options})
+          : await sim.startInstrumentation({component: 'org.example/.Env', ...options});
+      t.after(() => run.stop());
+      assert.equal(await output.promise, 'child');
+      assert.equal(process.env.APKSIM_FIXTURE_VALUE, original);
+    });
+  }
 
   it('passes arguments literally, including spaces, and stops only its own invocation', async function (t) {
     const component = 'org.example/.Test';
