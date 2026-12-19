@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.0.1](https://github.com/appium/appium-android/compare/appium-adb@18.0.0...appium-adb@18.0.1) (2026-12-19)
+
+### Bug Fixes
+
+* split adb output on both LF and CRLF line endings ([#258](https://github.com/appium/appium-android/issues/258)) ([dbda2d1](https://github.com/appium/appium-android/commit/dbda2d15668a43a3a04096f349fd504161aba83a))
+
+
 ## [18.0.0](https://github.com/appium/appium-android/compare/appium-adb@17.3.3...appium-adb@18.0.0) (2026-12-17)
 
 ### ⚠ BREAKING CHANGES

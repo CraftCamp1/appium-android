@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [17.0.4](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.3...appium-android-driver@17.0.4) (2026-12-19)
+
+### Bug Fixes
+
+* split adb output on both LF and CRLF line endings ([#258](https://github.com/appium/appium-android/issues/258)) ([dbda2d1](https://github.com/appium/appium-android/commit/dbda2d15668a43a3a04096f349fd504161aba83a))
+
+
 ## [17.0.3](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.2...appium-android-driver@17.0.3) (2026-12-19)
 
 **Note:** Version bump only for package appium-android-driver
