@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.0.2](https://github.com/appium/appium-android/compare/appium-adb@18.0.1...appium-adb@18.0.2) (2026-12-20)
+
+### Bug Fixes
+
+* **adb:** stop unpacking .apks bundles again for every missing split ([#260](https://github.com/appium/appium-android/issues/260)) ([4be1383](https://github.com/appium/appium-android/commit/4be13836cc37434f35e4d93c63963c3adecb6265))
+
+
 ## [18.0.1](https://github.com/appium/appium-android/compare/appium-adb@18.0.0...appium-adb@18.0.1) (2026-12-19)
 
 ### Bug Fixes
