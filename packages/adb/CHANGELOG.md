@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.0.3](https://github.com/appium/appium-android/compare/appium-adb@18.0.2...appium-adb@18.0.3) (2026-12-21)
+
+### Bug Fixes
+
+* **adb:** read full permission names from dumpsys output ([#261](https://github.com/appium/appium-android/issues/261)) ([5899f89](https://github.com/appium/appium-android/commit/5899f8938b7c208a35b8a1081319bb9dc07810ec))
+
+
 ## [18.0.2](https://github.com/appium/appium-android/compare/appium-adb@18.0.1...appium-adb@18.0.2) (2026-12-20)
 
 ### Bug Fixes
