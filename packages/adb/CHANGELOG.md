@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.0.5](https://github.com/appium/appium-android/compare/appium-adb@18.0.4...appium-adb@18.0.5) (2026-12-21)
+
+### Bug Fixes
+
+* **adb:** parse aapt and aapt2 output with LF or CRLF ([#263](https://github.com/appium/appium-android/issues/263)) ([c411895](https://github.com/appium/appium-android/commit/c4118955e86760acf98603fd7f4755d4aa679b3f))
+
+
 ## [18.0.4](https://github.com/appium/appium-android/compare/appium-adb@18.0.3...appium-adb@18.0.4) (2026-12-21)
 
 ### Bug Fixes
