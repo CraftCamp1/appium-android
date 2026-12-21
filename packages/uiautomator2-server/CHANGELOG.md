@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.7.18](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.17...appium-uiautomator2-server@11.7.18) (2026-12-21)
+
+### Performance Improvements
+
+* **uiautomator2-server:** select snapshot attributes once per tree ([#266](https://github.com/appium/appium-android/issues/266)) ([d5d6cff](https://github.com/appium/appium-android/commit/d5d6cffac90408ecea5fe61a4e88dfa6f58f6d93))
+
+
 ## [11.7.17](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.16...appium-uiautomator2-server@11.7.17) (2026-12-20)
 
 **Note:** Version bump only for package appium-uiautomator2-server
