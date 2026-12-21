@@ -568,6 +568,14 @@ package:com.android.chrome`;
   });
 
   describe('parseAaptStrings', function () {
+    it('keeps the selected configuration across mixed line endings', function () {
+      const output =
+        'config (default):\r\nresource 0x7f0c0215 example:string/title:\n(string16) "Default"\r\n' +
+        'config fr:\nresource 0x7f0c0215 example:string/title:\r\n(string16) "Titre"';
+
+      assert.deepEqual(parseAaptStrings(output, 'fr'), {title: 'Titre'});
+    });
+
     it('should parse strings received from aapt output', function () {
       const aaptOutput = `
       Package Groups (1)
@@ -664,6 +672,18 @@ package:com.android.chrome`;
   });
 
   describe('parseAapt2Strings', function () {
+    it('ends a multiline value at the closing quote before CRLF', function () {
+      const output = [
+        'resource 0x7f0c0215 string/title',
+        '  () "First',
+        '  second"',
+        'resource 0x7f0c0216 string/next',
+        '  () "Next"',
+      ].join('\r\n');
+
+      assert.deepEqual(parseAapt2Strings(output, ''), {title: 'First\\nsecond', next: 'Next'});
+    });
+
     it('should parse strings received from aapt2 output', function () {
       const aapt2Output = `
       Binary APK
