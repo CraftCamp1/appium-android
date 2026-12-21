@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [17.0.7](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.6...appium-android-driver@17.0.7) (2026-12-21)
+
+### Bug Fixes
+
+* **driver-lib:** copy driver options without structuredClone for Chromedriver sessions ([#267](https://github.com/appium/appium-android/issues/267)) ([4fc6db8](https://github.com/appium/appium-android/commit/4fc6db825733af43e5126d93a36cbea56ae49522))
+
+
 ## [17.0.6](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.5...appium-android-driver@17.0.6) (2026-12-21)
 
 **Note:** Version bump only for package appium-android-driver
