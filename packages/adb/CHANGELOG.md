@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.0.6](https://github.com/appium/appium-android/compare/appium-adb@18.0.5...appium-adb@18.0.6) (2026-12-22)
+
+### Bug Fixes
+
+* **adb:** detect when adbd cannot run as root ([#271](https://github.com/appium/appium-android/issues/271)) ([73cac3c](https://github.com/appium/appium-android/commit/73cac3ce925571bdd3ce6ab6830723adc29e7803))
+
+
 ## [18.0.5](https://github.com/appium/appium-android/compare/appium-adb@18.0.4...appium-adb@18.0.5) (2026-12-21)
 
 ### Bug Fixes
