@@ -1,6 +1,6 @@
 {
   "name": "appium-android-driver",
-  "version": "17.0.9",
+  "version": "17.0.10",
   "description": "Android UiAutomator and Chrome support for Appium",
   "keywords": [
     "android",
@@ -51,7 +51,7 @@
   "dependencies": {
     "@appium/support": "^8.0.0-beta.7",
     "appium-adb": "^18.0.5",
-    "appium-chromedriver": "^11.2.12",
+    "appium-chromedriver": "^11.2.13",
     "asyncbox": "^7.1.0",
     "axios": "^1.18.0",
     "dayjs": "^1.11.21",
