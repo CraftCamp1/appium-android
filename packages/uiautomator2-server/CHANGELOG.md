@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.7.22](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.21...appium-uiautomator2-server@11.7.22) (2026-12-22)
+
+### Bug Fixes
+
+* **uiautomator2-server:** return only as many found elements as the cache holds ([#273](https://github.com/appium/appium-android/issues/273)) ([99f4311](https://github.com/appium/appium-android/commit/99f4311fb7ec62f0da30a6e251c17fa3ee3b4450))
+
+
 ## [11.7.21](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.20...appium-uiautomator2-server@11.7.21) (2026-12-21)
 
 **Note:** Version bump only for package appium-uiautomator2-server
