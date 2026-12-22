@@ -16,13 +16,34 @@
 
 package io.appium.uiautomator2.model;
 
-import org.junit.Test;
+import android.view.accessibility.AccessibilityNodeInfo;
 
+import androidx.test.uiautomator.UiObject2;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import io.appium.uiautomator2.common.exceptions.ElementNotFoundException;
+import io.appium.uiautomator2.model.api.ElementModel;
+
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+// Robolectric provides the LinkedHashMap.eldest() LruCache needs for eviction
+@RunWith(RobolectricTestRunner.class)
+@Config(manifest = Config.NONE, sdk = 28)
 public class ElementsCacheTests {
     private final ElementsCache cache = new ElementsCache(10);
 
@@ -108,6 +129,62 @@ public class ElementsCacheTests {
     public void childOfEvictedParentIsNotRestorable() {
         element("child", true, "parent");
         assertFalse(cache.isRestorable("child"));
+    }
+
+    private static List<AndroidElement> elements(String prefix, int count) {
+        List<AndroidElement> result = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            AndroidElement element = mock(AndroidElement.class);
+            when(element.getId()).thenReturn(prefix + i);
+            result.add(element);
+        }
+        return result;
+    }
+
+    private void assertEvicted(String id) {
+        assertThrows(ElementNotFoundException.class, () -> cache.get(id));
+    }
+
+    @Test
+    public void batchExceedingLimitKeepsFirstElements() {
+        List<AndroidElement> batch = elements("a", 25);
+        cache.putAll(batch);
+        for (int i = 0; i < 10; i++) {
+            assertSame(batch.get(i), cache.get("a" + i));
+        }
+        assertEvicted("a10");
+        assertEvicted("a24");
+    }
+
+    @Test
+    public void lastElementsOfBatchAreEvictedFirst() {
+        cache.putAll(elements("a", 10));
+        cache.putAll(elements("b", 1));
+        assertEvicted("a9");
+        cache.get("a0");
+        cache.get("b0");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String idOf(Object model) {
+        return (model instanceof ElementModel
+                ? (ElementModel) model
+                : new ElementModel((Map<String, Object>) model)).getUnifiedId();
+    }
+
+    @Test
+    public void addAllReturnsOnlyCachedElementsOfLargeLookup() throws Exception {
+        List<AccessibleUiObject> matches = new ArrayList<>();
+        for (int i = 0; i < 25; i++) {
+            matches.add(new AccessibleUiObject(mock(UiObject2.class), AccessibilityNodeInfo.obtain()));
+        }
+        List<Object> models = cache.addAll(matches, null, null);
+        assertEquals(10, models.size());
+        for (Object model : models) {
+            String id = idOf(model);
+            assertNotNull(id);
+            assertNotNull(cache.get(id));
+        }
     }
 
     @Test
