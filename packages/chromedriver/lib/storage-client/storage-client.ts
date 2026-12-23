@@ -179,7 +179,8 @@ export class ChromedriverStorageClient {
     if (!util.isEmpty(versions)) {
       // Handle only selected versions if requested
       log.debug(`Selecting chromedrivers whose versions match to ${String(versions)}`);
-      driversToSync = driversToSync.filter((cdName) => versions.includes(`${this.mapping[cdName].version}`));
+      const requestedVersions = new Set(versions);
+      driversToSync = driversToSync.filter((cdName) => requestedVersions.has(`${this.mapping[cdName].version}`));
 
       log.debug(`Got ${util.pluralize('item', driversToSync.length, true)}`);
       if (util.isEmpty(driversToSync)) {

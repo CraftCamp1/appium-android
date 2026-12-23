@@ -107,6 +107,15 @@ describe('ChromedriverStorageClient', function () {
       assert.deepStrictEqual(selectedDrivers, ['2.0/chromedriver_win32.zip', '76.0.3809.12/chromedriver_win32.zip']);
     });
 
+    it('keeps mapping order and ignores repeated or unknown requested versions', function () {
+      const selected = selectDrivers(
+        createClient(),
+        {name: 'linux', arch: '64', cpu: 'intel'},
+        {versions: ['76.0.3809.12', 'unknown', '2.0', '2.0']},
+      );
+      assert.deepStrictEqual(selected, ['2.0/chromedriver_linux64.zip', '76.0.3809.12/chromedriver_linux64.zip']);
+    });
+
     it('should select only the latest patch for versions sharing a major', function () {
       const entry = (version: string) => ({
         url: `https://example.com/${version}/chromedriver_linux64.zip`,
