@@ -1,5 +1,4 @@
 import type {EventEmitter} from 'node:events';
-import os from 'node:os';
 
 import {util} from '@appium/support';
 import type {AppiumServer, WSServer} from '@appium/types';
@@ -13,7 +12,7 @@ import {GET_SERVER_LOGS_FEATURE, toLogRecord, nativeLogEntryToSeleniumEntry, typ
 import {BIDI_EVENT_NAME, LOG_ENTRY_ADDED_EVENT} from './bidi/constants.js';
 import {hasSubscribers} from './bidi/helpers.js';
 import {makeLogEntryAddedEvent} from './bidi/models.js';
-import {NATIVE_WIN} from './context/helpers.js';
+import {NATIVE_WIN} from './constants.js';
 
 declare module '../driver.js' {
   interface AndroidDriver<C extends AndroidDriverConstraints> {
@@ -42,7 +41,7 @@ export const supportedLogTypes = {
     getter: async (self: AndroidDriver) => {
       const output = await (self.adb as ADB).bugreport();
       const timestamp = Date.now();
-      return output.split(os.EOL).map((x) => toLogRecord(timestamp, x));
+      return output.split(/\r?\n/).map((x) => toLogRecord(timestamp, x));
     },
   },
   server: {

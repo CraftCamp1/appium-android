@@ -158,17 +158,15 @@ export async function mobileGetPerformanceData(
  */
 export async function getMemoryInfo(this: AndroidDriver, packageName: string, retries: number = 2): Promise<any[][]> {
   return (await retryInterval(retries, RETRY_PAUSE_MS, async () => {
-    const cmd = [
-      'dumpsys',
-      'meminfo',
-      `'${packageName}'`,
-      '|',
-      'grep',
-      '-E',
-      `'${MEMINFO_TITLES.NATIVE}|${MEMINFO_TITLES.DALVIK}|${MEMINFO_TITLES.EGL}` +
-        `|${MEMINFO_TITLES.GL}|${MEMINFO_TITLES.TOTAL}'`,
-    ];
-    const data = await this.adb.shell(cmd);
+    // Filter on the host: the package name is client data and must not reach a device shell expression
+    const titlesPattern = new RegExp(
+      `${MEMINFO_TITLES.NATIVE}|${MEMINFO_TITLES.DALVIK}|${MEMINFO_TITLES.EGL}` +
+        `|${MEMINFO_TITLES.GL}|${MEMINFO_TITLES.TOTAL}`,
+    );
+    const data = (await this.adb.shell(['dumpsys', 'meminfo', packageName]))
+      .split('\n')
+      .filter((line) => titlesPattern.test(line))
+      .join('\n');
     if (!data) {
       throw new Error('No data from dumpsys');
     }
@@ -271,12 +269,14 @@ export async function getNetworkTrafficInfo(this: AndroidDriver, retries: number
     if (start >= 0) {
       data = data.substring(end + 1, data.length);
       const arrayList = data.split('\n');
+      // A row of a history starts with the first key. The first line is not always a row:
+      // a history can start with `(omitting 12 buckets)`. And other lines can contain the key,
+      // such as `NetworkStatsHistory: bucketDuration=3600` of the next network, which contains `st`
+      const isRow = (line: string, keysIndex: number) => line.trimStart().startsWith(`${NETWORK_KEYS[keysIndex][0]}=`);
 
       if (arrayList.length > 0) {
         for (let j = 0; j < NETWORK_KEYS.length; ++j) {
-          start = arrayList[0].indexOf(NETWORK_KEYS[j][0]);
-
-          if (start >= 0) {
+          if (arrayList.some((line) => isRow(line, j))) {
             index = j;
             returnValue[0] = [];
 
@@ -289,9 +289,8 @@ export async function getNetworkTrafficInfo(this: AndroidDriver, retries: number
 
         let returnIndex = 1;
         for (const dataLine of arrayList) {
-          start = dataLine.indexOf(NETWORK_KEYS[index][0]);
-
-          if (start >= 0) {
+          if (isRow(dataLine, index)) {
+            start = dataLine.indexOf(NETWORK_KEYS[index][0]);
             delimiter = dataLine.indexOf('=', start + 1);
             end = dataLine.indexOf(' ', delimiter + 1);
             bucketStart = dataLine.substring(delimiter + 1, end).trim();
@@ -442,8 +441,10 @@ export async function getCPUInfo(
  */
 export async function getBatteryInfo(this: AndroidDriver, retries: number = 2): Promise<any[][]> {
   return (await retryInterval(retries, RETRY_PAUSE_MS, async () => {
-    const cmd = ['dumpsys', 'battery', '|', 'grep', 'level'];
-    const data = await this.adb.shell(cmd);
+    const data = (await this.adb.shell(['dumpsys', 'battery']))
+      .split('\n')
+      .filter((line) => line.includes('level'))
+      .join('\n');
     if (!data) throw new Error('No data from dumpsys'); //eslint-disable-line curly
 
     const power = parseInt((data.split(':')[1] || '').trim(), 10);

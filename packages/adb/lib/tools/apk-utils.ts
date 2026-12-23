@@ -1,4 +1,3 @@
-import os from 'node:os';
 import path from 'node:path';
 
 import {fs, util, timing} from '@appium/support';
@@ -15,8 +14,8 @@ import {
   buildInstallArgs,
   cloneDeep,
   defaults,
-  readPackageManifest,
 } from '../utils/index.js';
+import {readPackageManifest} from './package-manifest.js';
 import type {
   UninstallOptions,
   ShellExecOptions,
@@ -105,13 +104,14 @@ export async function cacheApk(this: ADB, apkPath: string, options: CachingOptio
     const errorMarker = '_ERROR_';
     let lsOutput: string | null = null;
     if (this._areExtendedLsOptionsSupported === true || typeof this._areExtendedLsOptionsSupported !== 'boolean') {
-      lsOutput = await this.shell([`ls -t -1 ${REMOTE_CACHE_ROOT} 2>&1 || echo ${errorMarker}`]);
+      // Constant shell expression (redirection and fallback), no client data: intentionally not quoted
+      lsOutput = await this.shell([`ls -t -1 ${REMOTE_CACHE_ROOT} 2>&1 || echo ${errorMarker}`], {quoteArgs: false});
     }
     if (typeof lsOutput !== 'string' || (lsOutput.includes(errorMarker) && !lsOutput.includes(REMOTE_CACHE_ROOT))) {
       if (typeof this._areExtendedLsOptionsSupported !== 'boolean') {
         log.debug('The current Android API does not support extended ls options. Defaulting to no-options call');
       }
-      lsOutput = await this.shell([`ls ${REMOTE_CACHE_ROOT} 2>&1 || echo ${errorMarker}`]);
+      lsOutput = await this.shell([`ls ${REMOTE_CACHE_ROOT} 2>&1 || echo ${errorMarker}`], {quoteArgs: false});
       this._areExtendedLsOptionsSupported = false;
     } else {
       this._areExtendedLsOptionsSupported = true;
@@ -442,7 +442,7 @@ export async function extractStringsFromApk(
     configMarker = await formatConfigMarker(
       async () => {
         const {stdout} = await exec((this.binaries as StringRecord).aapt as string, ['d', 'configurations', appPath]);
-        return util.uniq(stdout.split(os.EOL));
+        return util.uniq(stdout.split(/\r?\n/));
       },
       language,
       '(default)',
@@ -464,7 +464,7 @@ export async function extractStringsFromApk(
     configMarker = await formatConfigMarker(
       async () => {
         const {stdout} = await exec((this.binaries as StringRecord).aapt2 as string, ['d', 'configurations', appPath]);
-        return util.uniq(stdout.split(os.EOL));
+        return util.uniq(stdout.split(/\r?\n/));
       },
       language,
       '',
@@ -546,7 +546,7 @@ export async function getApkInfo(this: ADB, appPath: string): Promise<AppInfo | 
  * given marker then an empty mapping is returned.
  */
 export function parseAapt2Strings(rawOutput: string, configMarker: string): StringRecord {
-  const allLines = rawOutput.split(os.EOL);
+  const allLines = rawOutput.split(/\r?\n/);
   function extractContent(startIdx: number): [string | null, number] {
     let idx = startIdx;
     const startCharPos = allLines[startIdx].indexOf('"');
@@ -666,7 +666,7 @@ export function parseAaptStrings(rawOutput: string, configMarker: string): Strin
   let isInPluralGroup = false;
   // The pattern matches any quoted content including escaped quotes
   const quotedStringPattern = /"[^"\\]*(?:\\.[^"\\]*)*"/;
-  for (const line of rawOutput.split(os.EOL)) {
+  for (const line of rawOutput.split(/\r?\n/)) {
     const trimmedLine = line.trim();
     if (util.isEmpty(trimmedLine)) {
       continue;

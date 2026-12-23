@@ -27,6 +27,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import io.appium.uiautomator2.model.By;
+import io.appium.uiautomator2.model.internal.ElementsLookupStrategy;
 import io.appium.uiautomator2.utils.Attribute;
 
 import static org.junit.Assert.assertEquals;
@@ -365,6 +367,30 @@ public class ClassChainEvaluatorTests {
         assertEquals(list(), allFrom("**/" + BUTTON + "[`text == 'OK'`]", list));
     }
 
+    @Test
+    public void theContextNodeIsNotItsOwnMatch() {
+        FakeNode list = root.children.get(0).children.get(0);
+        assertEquals(list("row1", "wifi", "wifiSwitch", "row2", "bt", "btSwitch", "row3", "price",
+                "amount", "buy"), allFrom("**/*", list));
+        assertEquals(list("row1", "row2", "row3"), allFrom("**/" + LINEAR, list));
+    }
+
+    @Test
+    public void predicateLocatorsSearchAllDescendantsInDocumentOrder() {
+        By by = ElementsLookupStrategy.BY_PREDICATE.toNativeSelector(
+                "text == 'Bluetooth' OR text == 'Wi-Fi' OR text == 'Buy'");
+        ClassChain chain = ((By.ByAndroidPredicate) by).getChain();
+        FakeNode list = root.children.get(0).children.get(0);
+        assertEquals(list("wifi", "bt", "buy"), ids(new ClassChainEvaluator<>(tree)
+                .evaluate(chain, list, true)));
+        // the context node itself is never a match
+        assertEquals(list("buy"), ids(new ClassChainEvaluator<>(tree)
+                .evaluate(chain, root.children.get(0).children.get(0).children.get(2), true)));
+        assertEquals(list(), ids(new ClassChainEvaluator<>(tree).evaluate(
+                ((By.ByAndroidPredicate) ElementsLookupStrategy.BY_PREDICATE
+                        .toNativeSelector("text == 'nothing'")).getChain(), root, true)));
+    }
+
     // ---- laziness ----
 
     @Test
@@ -422,5 +448,31 @@ public class ClassChainEvaluatorTests {
         assertEquals(list("b"), allFrom("^*", a));
         assertEquals(list("b"), allFrom("^" + LINEAR, a));
         assertEquals(list("a"), allFrom("^*", b));
+    }
+
+    /** host -> a -> b -> host, like a WebView reporting its host view below a virtual node. */
+    private FakeNode cycleOfChildren() {
+        FakeNode host = node(LINEAR, "host");
+        FakeNode a = node(TEXT, "a");
+        FakeNode b = node(TEXT, "b");
+        host.add(a);
+        a.add(b);
+        b.children.add(host);
+        root.add(host);
+        return host;
+    }
+
+    @Test
+    public void descendantsStopAtACycleOfChildren() {
+        FakeNode host = cycleOfChildren();
+        assertEquals(list(), allFrom("**/*[`text == 'none'`]", host));
+        assertEquals(list("a", "b", "host"), allFrom("**/*", host));
+        assertEquals(list("a", "b"), allFrom("**/" + TEXT, host));
+    }
+
+    @Test
+    public void descendantFiltersStopAtACycleOfChildren() {
+        cycleOfChildren();
+        assertEquals(list(), all("**/" + LINEAR + "[$text == 'none'$]"));
     }
 }

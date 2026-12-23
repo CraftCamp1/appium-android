@@ -22,6 +22,19 @@ async function parse(command: string | string[]): Promise<string[]> {
   return stdout.split('\0').slice(0, -1);
 }
 
+describe('recordings cleanup', () => {
+  it('expands the glob in a constant script and quotes explicitly, whatever the adb default is', async () => {
+    const adb = new ADB();
+    const shell = sinon.stub(adb, 'shell').resolves('');
+    await new MediaProjectionRecorder(adb).cleanup();
+    sinon.assert.calledOnce(shell);
+    const [cmd, opts] = shell.firstCall.args as [string[], {quoteArgs?: boolean}];
+    assert.deepEqual(cmd.slice(0, 4), ['sh', '-c', 'rm -f "$1"/*', 'sh']);
+    assert.match(cmd[4], /^\/storage\/emulated\/0\/Android\/data\/.+\/files$/);
+    assert.equal(opts.quoteArgs, true);
+  });
+});
+
 describe('literal shell arguments', {skip: process.platform === 'win32'}, () => {
   let sandbox: sinon.SinonSandbox;
   let adb: ADB;

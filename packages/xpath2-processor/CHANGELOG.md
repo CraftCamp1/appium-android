@@ -3,6 +3,34 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.0.11](https://github.com/appium/appium-android/compare/@appium/xpath2-processor@2.0.10...@appium/xpath2-processor@2.0.11) (2026-12-14)
+
+### Miscellaneous Chores
+
+* **wrapper:** update gradle to v9.9.4 ([#245](https://github.com/appium/appium-android/issues/245)) ([7e04e20](https://github.com/appium/appium-android/commit/7e04e20c67dee8de1e505d89daa6bbad5aa11f0c))
+
+
+## [2.0.10](https://github.com/appium/appium-android/compare/@appium/xpath2-processor@2.0.9...@appium/xpath2-processor@2.0.10) (2026-12-13)
+
+### Bug Fixes
+
+* **xpath2-processor:** round half way values towards positive infinity in fn:round ([#229](https://github.com/appium/appium-android/issues/229)) ([7083803](https://github.com/appium/appium-android/commit/70838032fb6a9d1659946ae56f5fc60b5f9e5b85))
+
+
+## [2.0.9](https://github.com/appium/appium-android/compare/@appium/xpath2-processor@2.0.8...@appium/xpath2-processor@2.0.9) (2026-12-12)
+
+### Bug Fixes
+
+* **xpath2-processor:** promote numeric operands before comparing them ([#228](https://github.com/appium/appium-android/issues/228)) ([21bdb66](https://github.com/appium/appium-android/commit/21bdb6679cd02f8792975e35962556832938e2fb))
+
+
+## [2.0.8](https://github.com/appium/appium-android/compare/@appium/xpath2-processor@2.0.7...@appium/xpath2-processor@2.0.8) (2026-12-12)
+
+### Bug Fixes
+
+* **xpath2-processor:** promote an integer operand to xs:decimal in arithmetic ([#226](https://github.com/appium/appium-android/issues/226)) ([147ccd7](https://github.com/appium/appium-android/commit/147ccd754d97315ab828a3a01de99f21387a00eb))
+
+
 ## [2.0.7](https://github.com/appium/appium-android/compare/@appium/xpath2-processor@2.0.6...@appium/xpath2-processor@2.0.7) (2026-11-23)
 
 ### Bug Fixes

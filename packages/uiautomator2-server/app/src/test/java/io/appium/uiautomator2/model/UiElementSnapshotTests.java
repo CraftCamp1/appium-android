@@ -25,13 +25,16 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.util.Collections;
 import java.util.EnumSet;
 
+import io.appium.uiautomator2.core.AxNodeInfoHelper;
 import io.appium.uiautomator2.model.settings.AllowInvisibleElements;
 import io.appium.uiautomator2.model.settings.AlwaysTraversableViewClasses;
 import io.appium.uiautomator2.model.settings.Settings;
 import io.appium.uiautomator2.utils.Attribute;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -57,6 +60,35 @@ public class UiElementSnapshotTests {
     public void tearDown() {
         Settings.get(AlwaysTraversableViewClasses.class).update(originalClasses);
         Settings.get(AllowInvisibleElements.class).update(originalAllowInvisible);
+    }
+
+    @Test
+    public void shouldSelectAttributesInXmlOrderForEachSnapshot() {
+        AccessibilityNodeInfo child = node("Button", true);
+        AccessibilityNodeInfo root = node("Group", true, child);
+        UiElementSnapshot tree = UiElementSnapshot.take(root,
+                EnumSet.of(Attribute.DISPLAYED, Attribute.INDEX));
+        Attribute[] expected = {Attribute.INDEX, Attribute.CLASS, Attribute.DISPLAYED};
+        assertArrayEquals(expected, tree.attributeKeys().toArray());
+        assertArrayEquals(expected, tree.getChildren().get(0).attributeKeys().toArray());
+        UiElementSnapshot next = UiElementSnapshot.take(root, EnumSet.noneOf(Attribute.class));
+        assertEquals(EnumSet.of(Attribute.CLASS), next.getChildren().get(0).attributeKeys());
+    }
+
+    @Test
+    public void shouldKeepToastAttributesInXmlOrderWhenNoTreeAttributesAreRequested() {
+        AccessibilityNodeInfo root = node("Group", true);
+        UiElementSnapshot tree = UiElementSnapshot.take(new AccessibilityNodeInfo[]{root},
+                Collections.singletonList("Saved"), EnumSet.noneOf(Attribute.class));
+        UiElementSnapshot toast = tree.getChildren().get(1);
+        try {
+            assertEquals(EnumSet.of(Attribute.CLASS), tree.getChildren().get(0).attributeKeys());
+            assertArrayEquals(new Attribute[]{Attribute.INDEX, Attribute.PACKAGE, Attribute.CLASS,
+                    Attribute.TEXT, Attribute.DISPLAYED}, toast.attributeKeys().toArray());
+            assertEquals("Saved", toast.get(Attribute.TEXT));
+        } finally {
+            AxNodeInfoHelper.recycleSafely(toast.getNode());
+        }
     }
 
     @Test

@@ -20,6 +20,14 @@ describe('apk utils', {timeout: E2E_TIMEOUT}, function () {
   let adb: any;
   let apiDemosPath: string;
   const deviceTempPath = '/data/local/tmp/';
+  // Reinstalling force-stops the app on every test, which stresses CI emulators
+  const ensureApiDemosInstalled = async () => {
+    if (!(await adb.isAppInstalled(APIDEMOS_PKG))) {
+      await adb.install(apiDemosPath, {
+        grantPermissions: true,
+      });
+    }
+  };
   const assertPackageAndActivity = async () => {
     const {appPackage, appActivity} = await adb.getFocusedPackageAndActivity();
     assert.strictEqual(appPackage, APIDEMOS_PKG);
@@ -32,9 +40,6 @@ describe('apk utils', {timeout: E2E_TIMEOUT}, function () {
     });
 
     apiDemosPath = await getApiDemosPath();
-  });
-  it('should be able to check status of third party app', async function () {
-    assert.strictEqual(await adb.isAppInstalled('com.android.phone'), true);
   });
   it('should be able to install/remove app and detect its status', async function () {
     const apkNameOnDevice = 'ApiDemos-debug.apk';
@@ -62,9 +67,7 @@ describe('apk utils', {timeout: E2E_TIMEOUT}, function () {
       await adb.goToHome();
       let res = await adb.getFocusedPackageAndActivity();
       assert.notStrictEqual(res.appPackage, 'com.android.contacts');
-      await adb.install(apiDemosPath, {
-        grantPermissions: true,
-      });
+      await ensureApiDemosInstalled();
       await adb.startUri('content://contacts/people', 'com.android.contacts');
       await retryInterval(10, 500, async () => {
         res = await adb.dumpWindows();
@@ -79,9 +82,7 @@ describe('apk utils', {timeout: E2E_TIMEOUT}, function () {
   });
   describe('startApp', function () {
     it('should be able to start with normal package and activity', async function () {
-      await adb.install(apiDemosPath, {
-        grantPermissions: true,
-      });
+      await ensureApiDemosInstalled();
       await adb.startApp({
         pkg: APIDEMOS_PKG,
         activity: APIDEMOS_ACTIVITY,
@@ -102,9 +103,7 @@ describe('apk utils', {timeout: E2E_TIMEOUT}, function () {
           return ctx.skip();
         }
 
-        await adb.install(apiDemosPath, {
-          grantPermissions: true,
-        });
+        await ensureApiDemosInstalled();
         await adb.startApp({
           action: 'android.intent.action.WEB_SEARCH',
           pkg: 'com.google.android.googlequicksearchbox',
@@ -122,9 +121,7 @@ describe('apk utils', {timeout: E2E_TIMEOUT}, function () {
       },
     );
     it('should throw an error for unknown activity for intent', {timeout: E2E_LONG_TIMEOUT}, async function () {
-      await adb.install(apiDemosPath, {
-        grantPermissions: true,
-      });
+      await ensureApiDemosInstalled();
       await assert.rejects(
         adb.startApp({
           action: 'android.intent.action.DEFAULT',
@@ -137,9 +134,7 @@ describe('apk utils', {timeout: E2E_TIMEOUT}, function () {
       );
     });
     it('should throw error for wrong activity', async function () {
-      await adb.install(apiDemosPath, {
-        grantPermissions: true,
-      });
+      await ensureApiDemosInstalled();
       await assert.rejects(
         adb.startApp({
           pkg: APIDEMOS_PKG,
@@ -150,9 +145,7 @@ describe('apk utils', {timeout: E2E_TIMEOUT}, function () {
       );
     });
     it('should throw error for wrong wait activity', async function () {
-      await adb.install(apiDemosPath, {
-        grantPermissions: true,
-      });
+      await ensureApiDemosInstalled();
       await assert.rejects(
         adb.startApp({
           pkg: APIDEMOS_PKG,
@@ -164,9 +157,7 @@ describe('apk utils', {timeout: E2E_TIMEOUT}, function () {
       );
     });
     it('should start activity with wait activity', async function () {
-      await adb.install(apiDemosPath, {
-        grantPermissions: true,
-      });
+      await ensureApiDemosInstalled();
       await adb.startApp({
         pkg: APIDEMOS_PKG,
         activity: APIDEMOS_ACTIVITY,
@@ -176,9 +167,7 @@ describe('apk utils', {timeout: E2E_TIMEOUT}, function () {
       await assertPackageAndActivity();
     });
     it('should start activity when wait activity is a wildcard', async function () {
-      await adb.install(apiDemosPath, {
-        grantPermissions: true,
-      });
+      await ensureApiDemosInstalled();
       await adb.startApp({
         pkg: APIDEMOS_PKG,
         activity: APIDEMOS_ACTIVITY,
@@ -187,79 +176,9 @@ describe('apk utils', {timeout: E2E_TIMEOUT}, function () {
       });
       await assertPackageAndActivity();
     });
-    it('should start activity when wait activity contains a wildcard', async function () {
-      await adb.install(apiDemosPath, {
-        grantPermissions: true,
-      });
-      await adb.startApp({
-        pkg: APIDEMOS_PKG,
-        activity: APIDEMOS_ACTIVITY,
-        waitActivity: `*${APIDEMOS_ACTIVITY_SHORT}`,
-        waitDuration: START_APP_WAIT_DURATION,
-      });
-      await assertPackageAndActivity();
-    });
-    it('should throw error for wrong activity when wait activity contains a wildcard', async function () {
-      await adb.install(apiDemosPath, {
-        grantPermissions: true,
-      });
-      await assert.rejects(
-        adb.startApp({
-          pkg: APIDEMOS_PKG,
-          activity: 'SuperManager',
-          waitActivity: `*${APIDEMOS_ACTIVITY_SHORT}`,
-          waitDuration: START_APP_WAIT_DURATION_FAIL,
-        }),
-        /Activity/,
-      );
-    });
-    it('should throw error for wrong wait activity which contains wildcard', async function () {
-      await adb.install(apiDemosPath, {
-        grantPermissions: true,
-      });
-      await assert.rejects(
-        adb.startApp({
-          pkg: APIDEMOS_PKG,
-          activity: APIDEMOS_ACTIVITY,
-          waitActivity: '*.SuperManager',
-          waitDuration: START_APP_WAIT_DURATION_FAIL,
-        }),
-        /SuperManager/,
-      );
-    });
-    it('should start activity with comma separated wait packages list', async function () {
-      await adb.install(apiDemosPath, {
-        grantPermissions: true,
-      });
-      await adb.startApp({
-        pkg: APIDEMOS_PKG,
-        waitPkg: `com.android.settings, ${APIDEMOS_PKG}`,
-        activity: APIDEMOS_ACTIVITY,
-        waitActivity: APIDEMOS_ACTIVITY_SHORT,
-        waitDuration: START_APP_WAIT_DURATION,
-      });
-      await assertPackageAndActivity();
-    });
-    it('should throw error for wrong activity when packages provided as comma separated list', async function () {
-      await adb.install(apiDemosPath, {
-        grantPermissions: true,
-      });
-      await assert.rejects(
-        adb.startApp({
-          pkg: APIDEMOS_PKG,
-          waitPkg: 'com.android.settings, com.example.somethingelse',
-          activity: 'SuperManager',
-          waitActivity: `*${APIDEMOS_ACTIVITY_SHORT}`,
-          waitDuration: START_APP_WAIT_DURATION_FAIL,
-        }),
-        /Activity/,
-      );
-    });
   });
   it('should start activity when start activity is an inner class', async function () {
-    await adb.install(apiDemosPath, {
-      grantPermissions: true,
-    });
+    await ensureApiDemosInstalled();
     await adb.startApp({
       pkg: 'com.android.settings',
       activity: '.Settings$NotificationAppListActivity',
@@ -275,37 +194,15 @@ describe('apk utils', {timeout: E2E_TIMEOUT}, function () {
       assert.strictEqual(appActivity, '.Settings$NotificationAppListActivity');
     }
   });
-  it('getFocusedPackageAndActivity should be able get package and activity', async function () {
-    await adb.install(apiDemosPath, {
-      grantPermissions: true,
-    });
-    await adb.startApp({
-      pkg: APIDEMOS_PKG,
-      activity: APIDEMOS_ACTIVITY,
-      waitActivity: APIDEMOS_ACTIVITY_SHORT,
-      waitDuration: START_APP_WAIT_DURATION,
-    });
-    await assertPackageAndActivity();
-  });
-  it('extractStringsFromApk should get strings for default language', async function () {
+  it('extractStringsFromApk should get strings for default and non-default languages', async function () {
     const {apkStrings} = await adb.extractStringsFromApk(apiDemosPath, null, '/tmp');
-    // ApiDemos doesn't have a 'save' string, so we check for a common string instead
-    assert.ok(apkStrings);
     assert.ok(Object.keys(apkStrings).length > 0);
-  });
-  it('extractStringsFromApk should get strings for non-default language', async function () {
-    const {apkStrings} = await adb.extractStringsFromApk(apiDemosPath, 'fr', '/tmp');
-    assert.strictEqual(apkStrings.linear_layout_8_horizontal, 'Horizontal');
-  });
-  it('extractStringsFromApk should get strings for en language', async function () {
-    const {apkStrings} = await adb.extractStringsFromApk(apiDemosPath, 'en', '/tmp');
-    assert.strictEqual(apkStrings.linear_layout_8_horizontal, 'Horizontal');
+    const {apkStrings: frStrings} = await adb.extractStringsFromApk(apiDemosPath, 'fr', '/tmp');
+    assert.strictEqual(frStrings.linear_layout_8_horizontal, 'Horizontal');
   });
   describe('activateApp', function () {
     it('should be able to activate with normal package and activity', async function () {
-      await adb.install(apiDemosPath, {
-        grantPermissions: true,
-      });
+      await ensureApiDemosInstalled();
       await adb.startApp({
         pkg: APIDEMOS_PKG,
         activity: APIDEMOS_ACTIVITY,

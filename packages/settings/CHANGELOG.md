@@ -3,6 +3,169 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.2.31](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.30...io.appium.settings@9.2.31) (2026-12-22)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.30](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.29...io.appium.settings@9.2.30) (2026-12-21)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.29](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.28...io.appium.settings@9.2.29) (2026-12-21)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.28](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.27...io.appium.settings@9.2.28) (2026-12-21)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.27](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.26...io.appium.settings@9.2.27) (2026-12-20)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.26](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.25...io.appium.settings@9.2.26) (2026-12-19)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.25](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.24...io.appium.settings@9.2.25) (2026-12-17)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.24](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.23...io.appium.settings@9.2.24) (2026-12-15)
+
+### Bug Fixes
+
+* **settings:** make the recordings cleanup independent of the adb shell quoting default ([#248](https://github.com/appium/appium-android/issues/248)) ([8b75c65](https://github.com/appium/appium-android/commit/8b75c655197d68c0306eda893d7b3d0f49d6acb8))
+
+
+## [9.2.23](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.22...io.appium.settings@9.2.23) (2026-12-14)
+
+### Miscellaneous Chores
+
+* **wrapper:** update gradle to v9.9.4 ([#245](https://github.com/appium/appium-android/issues/245)) ([7e04e20](https://github.com/appium/appium-android/commit/7e04e20c67dee8de1e505d89daa6bbad5aa11f0c))
+
+
+## [9.2.22](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.21...io.appium.settings@9.2.22) (2026-12-13)
+
+### Bug Fixes
+
+* **settings:** stop the logcat monitor when the GPS cache refresh request fails ([#227](https://github.com/appium/appium-android/issues/227)) ([27a3699](https://github.com/appium/appium-android/commit/27a3699c7047f29d3b10f5fc01fadabee8f64b7b))
+
+
+## [9.2.21](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.20...io.appium.settings@9.2.21) (2026-12-12)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.20](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.19...io.appium.settings@9.2.20) (2026-12-12)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.19](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.18...io.appium.settings@9.2.19) (2026-12-11)
+
+### Miscellaneous Chores
+
+* check the architecture of the TypeScript packages with @appium/archward ([#225](https://github.com/appium/appium-android/issues/225)) ([965b18c](https://github.com/appium/appium-android/commit/965b18cd42f2aa680a557b0cd956143bf0020e62))
+
+
+## [9.2.18](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.17...io.appium.settings@9.2.18) (2026-12-11)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.17](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.16...io.appium.settings@9.2.17) (2026-12-09)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.16](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.15...io.appium.settings@9.2.16) (2026-12-09)
+
+### Bug Fixes
+
+* **settings:** send the locale broadcast once when it succeeds ([#213](https://github.com/appium/appium-android/issues/213)) ([af3b6e3](https://github.com/appium/appium-android/commit/af3b6e3bf05033a7ee835dd99bcf44d2c093fdce))
+
+
+## [9.2.15](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.14...io.appium.settings@9.2.15) (2026-12-09)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.14](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.13...io.appium.settings@9.2.14) (2026-12-09)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.13](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.12...io.appium.settings@9.2.13) (2026-12-09)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.12](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.11...io.appium.settings@9.2.12) (2026-12-08)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
+## [9.2.11](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.10...io.appium.settings@9.2.11) (2026-12-08)
+
+**Note:** Version bump only for package io.appium.settings
+
+
+
+
+
 ## [9.2.10](https://github.com/appium/appium-android/compare/io.appium.settings@9.2.9...io.appium.settings@9.2.10) (2026-12-04)
 
 **Note:** Version bump only for package io.appium.settings

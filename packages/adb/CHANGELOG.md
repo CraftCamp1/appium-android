@@ -3,6 +3,136 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.0.6](https://github.com/appium/appium-android/compare/appium-adb@18.0.5...appium-adb@18.0.6) (2026-12-22)
+
+### Bug Fixes
+
+* **adb:** detect when adbd cannot run as root ([#271](https://github.com/appium/appium-android/issues/271)) ([73cac3c](https://github.com/appium/appium-android/commit/73cac3ce925571bdd3ce6ab6830723adc29e7803))
+
+
+## [18.0.5](https://github.com/appium/appium-android/compare/appium-adb@18.0.4...appium-adb@18.0.5) (2026-12-21)
+
+### Bug Fixes
+
+* **adb:** parse aapt and aapt2 output with LF or CRLF ([#263](https://github.com/appium/appium-android/issues/263)) ([c411895](https://github.com/appium/appium-android/commit/c4118955e86760acf98603fd7f4755d4aa679b3f))
+
+
+## [18.0.4](https://github.com/appium/appium-android/compare/appium-adb@18.0.3...appium-adb@18.0.4) (2026-12-21)
+
+### Bug Fixes
+
+* **adb:** pull base.apk of apps installed from split APKs ([#270](https://github.com/appium/appium-android/issues/270)) ([22b8e97](https://github.com/appium/appium-android/commit/22b8e97bf60d0cb44e9c71368eb46f501432fd4d))
+
+
+## [18.0.3](https://github.com/appium/appium-android/compare/appium-adb@18.0.2...appium-adb@18.0.3) (2026-12-21)
+
+### Bug Fixes
+
+* **adb:** read full permission names from dumpsys output ([#261](https://github.com/appium/appium-android/issues/261)) ([5899f89](https://github.com/appium/appium-android/commit/5899f8938b7c208a35b8a1081319bb9dc07810ec))
+
+
+## [18.0.2](https://github.com/appium/appium-android/compare/appium-adb@18.0.1...appium-adb@18.0.2) (2026-12-20)
+
+### Bug Fixes
+
+* **adb:** stop unpacking .apks bundles again for every missing split ([#260](https://github.com/appium/appium-android/issues/260)) ([4be1383](https://github.com/appium/appium-android/commit/4be13836cc37434f35e4d93c63963c3adecb6265))
+
+
+## [18.0.1](https://github.com/appium/appium-android/compare/appium-adb@18.0.0...appium-adb@18.0.1) (2026-12-19)
+
+### Bug Fixes
+
+* split adb output on both LF and CRLF line endings ([#258](https://github.com/appium/appium-android/issues/258)) ([dbda2d1](https://github.com/appium/appium-android/commit/dbda2d15668a43a3a04096f349fd504161aba83a))
+
+
+## [18.0.0](https://github.com/appium/appium-android/compare/appium-adb@17.3.3...appium-adb@18.0.0) (2026-12-17)
+
+### ⚠ BREAKING CHANGES
+
+* **adb:** &#x60;quoteArgs&#x60; now defaults to &#x60;true&#x60;. Callers that pass a
+shell expression (pipes, globs, redirects, &#x60;&amp;&amp;&#x60;, command substitution)
+must either pass &#x60;quoteArgs: false&#x60; or split the command into an
+argument array, optionally wrapped as &#x60;[&#x27;sh&#x27;, &#x27;-c&#x27;, script, &#x27;sh&#x27;, ...values]&#x60;.
+
+### Features
+
+* **adb:** quote shell arguments by default ([#250](https://github.com/appium/appium-android/issues/250)) ([157a646](https://github.com/appium/appium-android/commit/157a6465792708e64db43c991b416f03ba8defcc))
+
+
+## [17.3.3](https://github.com/appium/appium-android/compare/appium-adb@17.3.2...appium-adb@17.3.3) (2026-12-12)
+
+### Bug Fixes
+
+* **adb:** allow listFeatures to retry after a device error ([#234](https://github.com/appium/appium-android/issues/234)) ([a0d1b1d](https://github.com/appium/appium-android/commit/a0d1b1d91ad7bffe1a517e243b18816766cd512f))
+
+
+## [17.3.2](https://github.com/appium/appium-android/compare/appium-adb@17.3.1...appium-adb@17.3.2) (2026-12-12)
+
+### Miscellaneous Chores
+
+* **adb:** add the aab component to the architecture model ([#238](https://github.com/appium/appium-android/issues/238)) ([6ea38b8](https://github.com/appium/appium-android/commit/6ea38b82791fa4a4d7dfef43b6912214627bca95))
+
+
+## [17.3.1](https://github.com/appium/appium-android/compare/appium-adb@17.3.0...appium-adb@17.3.1) (2026-12-11)
+
+### Miscellaneous Chores
+
+* check the architecture of the TypeScript packages with @appium/archward ([#225](https://github.com/appium/appium-android/issues/225)) ([965b18c](https://github.com/appium/appium-android/commit/965b18cd42f2aa680a557b0cd956143bf0020e62))
+
+
+## [17.3.0](https://github.com/appium/appium-android/compare/appium-adb@17.2.1...appium-adb@17.3.0) (2026-12-11)
+
+### Features
+
+* **adb:** convert .aab to a universal .apk without bundletool.jar ([#222](https://github.com/appium/appium-android/issues/222)) ([390cd9c](https://github.com/appium/appium-android/commit/390cd9c3a1361b7fe001d5ad5ed4e97a7994195d))
+
+
+## [17.2.1](https://github.com/appium/appium-android/compare/appium-adb@17.2.0...appium-adb@17.2.1) (2026-12-09)
+
+### Bug Fixes
+
+* **adb:** stop returning the logcat lines again after only the first one was read ([#224](https://github.com/appium/appium-android/issues/224)) ([18cdb8b](https://github.com/appium/appium-android/commit/18cdb8b25affbe3b3f3c1ff649c0b498076aa4da))
+
+
+## [17.2.0](https://github.com/appium/appium-android/compare/appium-adb@17.1.4...appium-adb@17.2.0) (2026-12-09)
+
+### Features
+
+* **adb:** install .apks and dump device spec without bundletool.jar ([#211](https://github.com/appium/appium-android/issues/211)) ([6ee0ad9](https://github.com/appium/appium-android/commit/6ee0ad9f416f6785e46f97ce89d4190a032ac101))
+
+### Bug Fixes
+
+* **adb:** treat animation scales of 0 as disabled in isAnimationOn ([#219](https://github.com/appium/appium-android/issues/219)) ([9672930](https://github.com/appium/appium-android/commit/96729308e6586e33dc4d03e22719dcfcf6135d31))
+
+
+## [17.1.4](https://github.com/appium/appium-android/compare/appium-adb@17.1.3...appium-adb@17.1.4) (2026-12-09)
+
+### Code Refactoring
+
+* **adb:** wrap jarsigner and keytool into classes that own argument protection ([#216](https://github.com/appium/appium-android/issues/216)) ([15919ff](https://github.com/appium/appium-android/commit/15919ff42037428b568b6a1c4978201be0ce1209))
+
+
+## [17.1.3](https://github.com/appium/appium-android/compare/appium-adb@17.1.2...appium-adb@17.1.3) (2026-12-09)
+
+### Bug Fixes
+
+* **adb:** send the given signal when killProcessByPID retries as root ([#220](https://github.com/appium/appium-android/issues/220)) ([8816561](https://github.com/appium/appium-android/commit/88165614300a932ced07b7faeb828612e186b5f7))
+
+
+## [17.1.2](https://github.com/appium/appium-android/compare/appium-adb@17.1.1...appium-adb@17.1.2) (2026-12-08)
+
+### Bug Fixes
+
+* **adb:** keep apksigner and bundletool passwords out of argv ([#210](https://github.com/appium/appium-android/issues/210)) ([2069b9b](https://github.com/appium/appium-android/commit/2069b9bb22db33a72c734eef444bee53115a3f16))
+
+
+## [17.1.1](https://github.com/appium/appium-android/compare/appium-adb@17.1.0...appium-adb@17.1.1) (2026-12-08)
+
+### Bug Fixes
+
+* **adb:** prevent JVM option injection into keytool and jarsigner ([#209](https://github.com/appium/appium-android/issues/209)) ([1059047](https://github.com/appium/appium-android/commit/1059047faa2385160a14c533a78071c739a2df24))
+
+
 ## [17.1.0](https://github.com/appium/appium-android/compare/appium-adb@17.0.7...appium-adb@17.1.0) (2026-12-04)
 
 ### Features

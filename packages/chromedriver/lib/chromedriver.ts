@@ -357,6 +357,7 @@ export class Chromedriver extends events.EventEmitter<ChromedriverEventMap> {
       this.log.debug(err.stack);
       this.log.warn('Chromedriver did not exit after SIGTERM; force-killing with SIGKILL');
       try {
+        // SIGKILL escalates on POSIX. Windows treats both signals as forceful termination.
         await proc.stop('SIGKILL', 5000);
       } catch (killErr) {
         const ke = killErr as Error;
@@ -365,9 +366,7 @@ export class Chromedriver extends events.EventEmitter<ChromedriverEventMap> {
           return;
         }
         const pid = proc.pid ?? proc.proc?.pid ?? 'unknown';
-        this.log.warn(
-          `Chromedriver pid ${pid} survived SIGKILL; leaving it for the next start's killAll: ${ke.message}`,
-        );
+        this.log.warn(`Chromedriver may still be running after SIGKILL (pid ${pid}): ${ke.message}`);
         this.log.debug(ke.stack);
       }
     } finally {

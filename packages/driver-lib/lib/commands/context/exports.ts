@@ -8,14 +8,15 @@ import type {AndroidDriver} from '../../driver.js';
 import {APP_STATE} from '../app-management.js';
 import {BIDI_EVENT_NAME} from '../bidi/constants.js';
 import {makeContextUpdatedEvent, makeObsoleteContextUpdatedEvent} from '../bidi/models.js';
+import {NATIVE_WIN} from '../constants.js';
 import type {WebviewsMapping} from '../types.js';
 import {
   CHROMIUM_WIN,
   KNOWN_CHROME_PACKAGE_NAMES,
-  NATIVE_WIN,
   WEBVIEW_BASE,
   WEBVIEW_WIN,
   bindChromedriverProxy,
+  cloneDriverOpts,
   dismissChromeWelcome,
   getWebViewsMapping,
   parseWebviewNames,
@@ -273,7 +274,7 @@ export async function startChromedriverProxy(
     await setupExistingChromedriver.bind(this)(cd, context);
   } else {
     // XXX: this suppresses errors about putting arbitrary stuff on opts
-    const opts = structuredClone(this.opts) as any;
+    const opts = cloneDriverOpts(this.opts) as any;
     opts.chromeUseRunningApp = true;
 
     // if requested, tell chromedriver to attach to the android package we have
@@ -411,7 +412,7 @@ export async function notifyBiDiContextChange(this: AndroidDriver): Promise<void
   const name = await this.getCurrentContext();
   this.eventEmitter.emit(
     BIDI_EVENT_NAME,
-    makeContextUpdatedEvent(String(this.opts.automationName)?.toLowerCase(), name),
+    makeContextUpdatedEvent(name, String(this.opts.automationName).toLowerCase()),
   );
   this.eventEmitter.emit(BIDI_EVENT_NAME, makeObsoleteContextUpdatedEvent(name));
 }
@@ -445,7 +446,7 @@ export async function mobileGetChromeCapabilities(this: AndroidDriver): Promise<
 export async function startChromeSession(this: AndroidDriver): Promise<void> {
   this.log.info('Starting a chrome-based browser session');
   // XXX: this suppresses errors about putting arbitrary stuff on opts
-  const opts = structuredClone(this.opts) as any;
+  const opts = cloneDriverOpts(this.opts) as any;
 
   const knownPackages = [
     'org.chromium.chrome.shell',

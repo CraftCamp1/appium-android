@@ -5,8 +5,7 @@ import {LRUCache} from 'lru-cache';
 import {SubProcess, exec} from 'teen_process';
 import type {ExecError} from 'teen_process';
 
-import type {LogEntry, LogcatOpts as StartCaptureOptions} from './tools/types.js';
-import type {ADBExecutable} from './types.js';
+import type {ADBExecutable, LogEntry, LogcatOpts as StartCaptureOptions} from './tools/types.js';
 
 const log = logger.getLogger('Logcat');
 const MAX_BUFFER_SIZE = 10000;
@@ -132,7 +131,8 @@ export class Logcat extends EventEmitter {
         continue;
       }
       const [message, timestamp] = value;
-      if ((this.logIndexSinceLastRequest && index > this.logIndexSinceLastRequest) || !this.logIndexSinceLastRequest) {
+      // The first line has the index 0, so compare with null rather than test for a falsy value
+      if (this.logIndexSinceLastRequest === null || index > this.logIndexSinceLastRequest) {
         recentLogIndex = index;
         result.push(toLogEntry(message, timestamp));
       }

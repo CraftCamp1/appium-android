@@ -3,6 +3,279 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [17.0.11](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.10...appium-android-driver@17.0.11) (2026-12-22)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [17.0.10](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.9...appium-android-driver@17.0.10) (2026-12-22)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [17.0.9](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.8...appium-android-driver@17.0.9) (2026-12-21)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [17.0.8](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.7...appium-android-driver@17.0.8) (2026-12-21)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [17.0.7](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.6...appium-android-driver@17.0.7) (2026-12-21)
+
+### Bug Fixes
+
+* **driver-lib:** copy driver options without structuredClone for Chromedriver sessions ([#267](https://github.com/appium/appium-android/issues/267)) ([4fc6db8](https://github.com/appium/appium-android/commit/4fc6db825733af43e5126d93a36cbea56ae49522))
+
+
+## [17.0.6](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.5...appium-android-driver@17.0.6) (2026-12-21)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [17.0.5](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.4...appium-android-driver@17.0.5) (2026-12-20)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [17.0.4](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.3...appium-android-driver@17.0.4) (2026-12-19)
+
+### Bug Fixes
+
+* split adb output on both LF and CRLF line endings ([#258](https://github.com/appium/appium-android/issues/258)) ([dbda2d1](https://github.com/appium/appium-android/commit/dbda2d15668a43a3a04096f349fd504161aba83a))
+
+
+## [17.0.3](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.2...appium-android-driver@17.0.3) (2026-12-19)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [17.0.2](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.1...appium-android-driver@17.0.2) (2026-12-18)
+
+### Bug Fixes
+
+* **driver-lib:** stop rewriting the image injection config on every call ([#253](https://github.com/appium/appium-android/issues/253)) ([9eca613](https://github.com/appium/appium-android/commit/9eca613aca82c438e9c7597fc1dbc54019641638))
+
+
+## [17.0.1](https://github.com/appium/appium-android/compare/appium-android-driver@17.0.0...appium-android-driver@17.0.1) (2026-12-18)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [17.0.0](https://github.com/appium/appium-android/compare/appium-android-driver@16.5.8...appium-android-driver@17.0.0) (2026-12-17)
+
+### ⚠ BREAKING CHANGES
+
+* **adb:** &#x60;quoteArgs&#x60; now defaults to &#x60;true&#x60;. Callers that pass a
+shell expression (pipes, globs, redirects, &#x60;&amp;&amp;&#x60;, command substitution)
+must either pass &#x60;quoteArgs: false&#x60; or split the command into an
+argument array, optionally wrapped as &#x60;[&#x27;sh&#x27;, &#x27;-c&#x27;, script, &#x27;sh&#x27;, ...values]&#x60;.
+
+### Features
+
+* **adb:** quote shell arguments by default ([#250](https://github.com/appium/appium-android/issues/250)) ([157a646](https://github.com/appium/appium-android/commit/157a6465792708e64db43c991b416f03ba8defcc))
+
+
+## [16.5.8](https://github.com/appium/appium-android/compare/appium-android-driver@16.5.7...appium-android-driver@16.5.8) (2026-12-17)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.5.7](https://github.com/appium/appium-android/compare/appium-android-driver@16.5.6...appium-android-driver@16.5.7) (2026-12-15)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.5.6](https://github.com/appium/appium-android/compare/appium-android-driver@16.5.5...appium-android-driver@16.5.6) (2026-12-14)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.5.5](https://github.com/appium/appium-android/compare/appium-android-driver@16.5.4...appium-android-driver@16.5.5) (2026-12-13)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.5.4](https://github.com/appium/appium-android/compare/appium-android-driver@16.5.3...appium-android-driver@16.5.4) (2026-12-12)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.5.3](https://github.com/appium/appium-android/compare/appium-android-driver@16.5.2...appium-android-driver@16.5.3) (2026-12-12)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.5.2](https://github.com/appium/appium-android/compare/appium-android-driver@16.5.1...appium-android-driver@16.5.2) (2026-12-12)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.5.1](https://github.com/appium/appium-android/compare/appium-android-driver@16.5.0...appium-android-driver@16.5.1) (2026-12-11)
+
+### Miscellaneous Chores
+
+* check the architecture of the TypeScript packages with @appium/archward ([#225](https://github.com/appium/appium-android/issues/225)) ([965b18c](https://github.com/appium/appium-android/commit/965b18cd42f2aa680a557b0cd956143bf0020e62))
+
+
+## [16.5.0](https://github.com/appium/appium-android/compare/appium-android-driver@16.4.2...appium-android-driver@16.5.0) (2026-12-11)
+
+### Features
+
+* **adb:** convert .aab to a universal .apk without bundletool.jar ([#222](https://github.com/appium/appium-android/issues/222)) ([390cd9c](https://github.com/appium/appium-android/commit/390cd9c3a1361b7fe001d5ad5ed4e97a7994195d))
+
+
+## [16.4.2](https://github.com/appium/appium-android/compare/appium-android-driver@16.4.1...appium-android-driver@16.4.2) (2026-12-11)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.4.1](https://github.com/appium/appium-android/compare/appium-android-driver@16.4.0...appium-android-driver@16.4.1) (2026-12-10)
+
+### Bug Fixes
+
+* **driver-lib:** emit the context update event with the automation name ([#231](https://github.com/appium/appium-android/issues/231)) ([e0f0c87](https://github.com/appium/appium-android/commit/e0f0c877357ef7e2cb1d729e6afba86ce68ac652))
+
+
+## [16.4.0](https://github.com/appium/appium-android/compare/appium-android-driver@16.3.4...appium-android-driver@16.4.0) (2026-12-10)
+
+### Features
+
+* **driver-lib:** declare the BiDi events and the proxy channel key of the driver ([#208](https://github.com/appium/appium-android/issues/208)) ([289eca6](https://github.com/appium/appium-android/commit/289eca6f1caa78748f88ac52bb27e6149fb91997))
+
+
+## [16.3.4](https://github.com/appium/appium-android/compare/appium-android-driver@16.3.3...appium-android-driver@16.3.4) (2026-12-10)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.3.3](https://github.com/appium/appium-android/compare/appium-android-driver@16.3.2...appium-android-driver@16.3.3) (2026-12-09)
+
+### Bug Fixes
+
+* **driver-lib:** parse the rows of every network history from dumpsys netstats ([#223](https://github.com/appium/appium-android/issues/223)) ([e6952d7](https://github.com/appium/appium-android/commit/e6952d711de916e4c2028633659ed429a4145547))
+
+
+## [16.3.2](https://github.com/appium/appium-android/compare/appium-android-driver@16.3.1...appium-android-driver@16.3.2) (2026-12-09)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.3.1](https://github.com/appium/appium-android/compare/appium-android-driver@16.3.0...appium-android-driver@16.3.1) (2026-12-09)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.3.0](https://github.com/appium/appium-android/compare/appium-android-driver@16.2.5...appium-android-driver@16.3.0) (2026-12-09)
+
+### Features
+
+* **adb:** install .apks and dump device spec without bundletool.jar ([#211](https://github.com/appium/appium-android/issues/211)) ([6ee0ad9](https://github.com/appium/appium-android/commit/6ee0ad9f416f6785e46f97ce89d4190a032ac101))
+
+### Bug Fixes
+
+* **driver-lib:** pass max to mobile: listSms ([#218](https://github.com/appium/appium-android/issues/218)) ([472c4f3](https://github.com/appium/appium-android/commit/472c4f3659dd3c118daefa56d1b2c5551e61485f))
+
+
+## [16.2.5](https://github.com/appium/appium-android/compare/appium-android-driver@16.2.4...appium-android-driver@16.2.5) (2026-12-09)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.2.4](https://github.com/appium/appium-android/compare/appium-android-driver@16.2.3...appium-android-driver@16.2.4) (2026-12-09)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.2.3](https://github.com/appium/appium-android/compare/appium-android-driver@16.2.2...appium-android-driver@16.2.3) (2026-12-09)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.2.2](https://github.com/appium/appium-android/compare/appium-android-driver@16.2.1...appium-android-driver@16.2.2) (2026-12-08)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
+## [16.2.1](https://github.com/appium/appium-android/compare/appium-android-driver@16.2.0...appium-android-driver@16.2.1) (2026-12-08)
+
+**Note:** Version bump only for package appium-android-driver
+
+
+
+
+
 ## [16.2.0](https://github.com/appium/appium-android/compare/appium-android-driver@16.1.18...appium-android-driver@16.2.0) (2026-12-04)
 
 ### Features

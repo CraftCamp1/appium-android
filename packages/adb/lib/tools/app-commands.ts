@@ -376,6 +376,10 @@ export async function getPackageInfo(this: ADB, pkg: string): Promise<AppInfo> {
 /**
  * Fetches base.apk of the given package to the local file system
  *
+ * For apps installed from split APKs (app bundles) only base.apk is fetched. Resources that the
+ * bundle keeps in configuration splits, such as translations in `split_config.<lang>.apk`,
+ * are not part of it.
+ *
  * @param pkg - The package identifier (must be already installed on the device)
  * @param tmpDir - The destination folder path
  * @returns Full path to the downloaded file
@@ -388,7 +392,19 @@ export async function pullApk(this: ADB, pkg: string, tmpDir: string): Promise<s
     throw new Error(`Cannot pull the .apk package for '${pkg}'. Original error: ${stdout}`);
   }
 
-  const remotePath = stdout.replace(packageMarker, '');
+  // Apps installed from split APKs print one `package:` line per APK
+  const remotePaths = stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith(packageMarker))
+    .map((line) => line.slice(packageMarker.length));
+  const remotePath = remotePaths.find((p) => path.posix.basename(p) === 'base.apk') ?? remotePaths[0];
+  if (remotePaths.length > 1) {
+    log.info(
+      `'${pkg}' is installed from ${remotePaths.length} split APKs. Only '${path.posix.basename(remotePath)}' ` +
+        `is pulled, so resources kept in configuration splits (for example translations) are not included`,
+    );
+  }
   const tmpApp = path.resolve(tmpDir, `${pkg}.apk`);
   await this.pull(remotePath, tmpApp);
   log.debug(`Pulled app for package '${pkg}' to '${tmpApp}'`);
@@ -1013,7 +1029,10 @@ export function extractMatchingPermissions(
   const groupPatternByName = (groupName: string) =>
     new RegExp(`^(\\s*${util.escapeRegExp(groupName)} permissions:[\\s\\S]+)`, 'm');
   const indentPattern = /\S|$/;
-  const permissionNamePattern = /android\.\w*\.?permission\.\w+/;
+  // Each line of a group starts with the full permission name, optionally followed by
+  // a colon and attributes. Android does not validate the format of permission names,
+  // so app-defined ones may have any shape (e.g. com.android.vending.BILLING or MY_PERMISSION)
+  const permissionNamePattern = /^\s*([^\s:]+)/;
   const grantedStatePattern = /\bgranted=(\w+)/;
   const result: Array<{permission: string; granted?: boolean}> = [];
   for (const groupName of groupNames) {
@@ -1039,7 +1058,7 @@ export function extractMatchingPermissions(
         continue;
       }
       const item: {permission: string; granted?: boolean} = {
-        permission: permissionNameMatch[0],
+        permission: permissionNameMatch[1],
       };
       const grantedStateMatch = grantedStatePattern.exec(line);
       if (grantedStateMatch) {

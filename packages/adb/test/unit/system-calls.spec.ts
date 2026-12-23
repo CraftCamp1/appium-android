@@ -268,7 +268,11 @@ describe('System calls 2', function () {
   });
 
   it('fileExists should return true if file/dir exists', async function () {
-    mocks.adb.expects('shell').once().withExactArgs([`[ -e 'foo' ] && echo __PASS__`]).returns('__PASS__');
+    mocks.adb
+      .expects('shell')
+      .once()
+      .withExactArgs(['sh', '-c', '[ -e "$1" ] && echo __PASS__', 'sh', 'foo'])
+      .returns('__PASS__');
     assert.strictEqual(await adb.fileExists('foo'), true);
   });
   it('ls should return list', async function () {
@@ -325,7 +329,7 @@ describe('System calls 2', function () {
     });
     it('should restart adbd as root if necessary', async function () {
       mocks.adb.expects('isRoot').once().returns(false);
-      mocks.adb.expects('adbExec').once().withExactArgs(['root']).returns({stdout: ''});
+      mocks.adb.expects('adbExec').once().withExactArgs(['root']).returns('');
       mocks.adb.expects('shell').once().withExactArgs(['stop']).returns();
       mocks.adb
         .expects('setDeviceProperty')
@@ -376,6 +380,24 @@ describe('System calls 2', function () {
     });
   });
 
+  // getVersion is memoized, so only one scenario can run per process
+  describe('getVersion', function () {
+    it('parses the binary and the bridge versions from the adb output', async function () {
+      currentExec = sandbox.stub().resolves({
+        stdout: [
+          'Android Debug Bridge version 1.0.41',
+          'Version 36.0.0-13206524',
+          'Installed as /sdk/platform-tools/adb',
+          'Running on Darwin 24.0.0 (arm64)',
+        ].join('\n'),
+      });
+      assert.deepStrictEqual(await adb.getVersion(), {
+        binary: {version: '36.0.0', build: 13206524},
+        bridge: {version: '1.0.41'},
+      });
+    });
+  });
+
   describe('root', function () {
     it('should restart adb if root throws err and stderr contains "closed" in message', async function () {
       mocks.adb.expects('isRoot').once().returns(false);
@@ -385,12 +407,23 @@ describe('System calls 2', function () {
         code: 1,
       });
       mocks.adb.expects('reconnect').once();
-      mocks.adb.expects('adbExec').withExactArgs(['root']).onSecondCall().throws({
+      mocks.adb.expects('adbExec').once().withExactArgs(['root']).throws({
         stdout: '',
         stderr: 'some other error',
         code: 1,
       });
       assert.deepStrictEqual(await adb.root(), {isSuccessful: false, wasAlreadyRooted: false});
+    });
+    it('should read the root output of the retry after reconnecting', async function () {
+      mocks.adb.expects('isRoot').once().returns(false);
+      mocks.adb.expects('adbExec').withExactArgs(['root']).onFirstCall().throws({
+        stdout: '',
+        stderr: 'adb: unable to connect for root: closed\n',
+        code: 1,
+      });
+      mocks.adb.expects('reconnect').once();
+      mocks.adb.expects('adbExec').once().withExactArgs(['root']).returns('adbd is already running as root\n');
+      assert.deepStrictEqual(await adb.root(), {isSuccessful: true, wasAlreadyRooted: true});
     });
     it('should not restart adb if root throws err but stderr does not contain "closed" in message', async function () {
       mocks.adb.expects('isRoot').once().returns(false);
@@ -404,17 +437,22 @@ describe('System calls 2', function () {
     });
     it('should call "unroot" on shell if call .unroot', async function () {
       mocks.adb.expects('isRoot').once().returns(true);
-      mocks.adb.expects('adbExec').once().withExactArgs(['unroot']).returns({stdout: 'Hello World'});
+      mocks.adb.expects('adbExec').once().withExactArgs(['unroot']).returns('Hello World');
       assert.deepStrictEqual(await adb.unroot(), {isSuccessful: true, wasAlreadyRooted: true});
     });
     it('should tell us if "wasAlreadyRooted"', async function () {
+      mocks.adb.expects('isRoot').once().returns(false);
+      mocks.adb.expects('adbExec').once().withExactArgs(['root']).returns('adbd is already running as root\n');
+      assert.deepStrictEqual(await adb.root(), {isSuccessful: true, wasAlreadyRooted: true});
+    });
+    it('should not report success if adbd cannot run as root', async function () {
       mocks.adb.expects('isRoot').once().returns(false);
       mocks.adb
         .expects('adbExec')
         .once()
         .withExactArgs(['root'])
-        .returns({stdout: 'Something something already running as root something something'});
-      assert.deepStrictEqual(await adb.root(), {isSuccessful: true, wasAlreadyRooted: true});
+        .returns('adbd cannot run as root in production builds\n');
+      assert.deepStrictEqual(await adb.root(), {isSuccessful: false, wasAlreadyRooted: false});
     });
     it('should not call root if isRoot returns true', async function () {
       mocks.adb.expects('isRoot').once().returns(true);
@@ -425,14 +463,6 @@ describe('System calls 2', function () {
       mocks.adb.expects('isRoot').once().returns(false);
       mocks.adb.expects('adbExec').never();
       assert.deepStrictEqual(await adb.unroot(), {isSuccessful: true, wasAlreadyRooted: false});
-    });
-    it('should return unsuccessful if "adbd cannot run as root" in stdout', async function () {
-      mocks.adb.expects('isRoot').once().returns(false);
-      mocks.adb
-        .expects('adbExec')
-        .once()
-        .returns({stdout: 'something something adbd cannot run as root something smoething'});
-      assert.deepStrictEqual(await adb.root(), {isSuccessful: false, wasAlreadyRooted: false});
     });
   });
 });

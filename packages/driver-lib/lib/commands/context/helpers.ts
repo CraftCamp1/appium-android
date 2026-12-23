@@ -67,7 +67,6 @@ const CHROMEDRIVER_AUTODOWNLOAD_FEATURE = 'chromedriver_autodownload';
 const CHROMEDRIVER_ALLOW_ANY_EXECUTABLE_FEATURE = 'chromedriver_allow_any_executable';
 const CROSSWALK_SOCKET_PATTERN = /@([\w.]+)_devtools_remote\b/;
 const CHROMIUM_DEVTOOLS_SOCKET = 'chrome_devtools_remote';
-export const NATIVE_WIN = 'NATIVE_APP';
 export const WEBVIEW_WIN = 'WEBVIEW';
 export const CHROMIUM_WIN = 'CHROMIUM';
 export const WEBVIEW_BASE = `${WEBVIEW_WIN}_`;
@@ -1142,6 +1141,28 @@ function isCompatibleCdpHost(host: string): boolean {
   return (
     ['localhost', 'localhost.localdomain'].includes(host) || host.endsWith('.localhost') || Boolean(net.isIP(host))
   );
+}
+
+/**
+ * Copies driver options before they are changed for a new Chromedriver session.
+ * Plain objects and arrays are copied deeply, because the Chromedriver setup merges into
+ * nested values such as `chromeOptions`. Other values are kept by reference: Appium passes
+ * all server args to drivers, and structuredClone throws on function-valued ones such as
+ * `logHandler` when Appium is started programmatically.
+ *
+ * @param value - The value to copy
+ * @returns The copy
+ */
+export function cloneDriverOpts<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneDriverOpts(item)) as T;
+  }
+  if (util.isPlainObject(value)) {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, any>).map(([key, item]) => [key, cloneDriverOpts(item)]),
+    ) as T;
+  }
+  return value;
 }
 
 function merge<T extends Record<string, any>>(target: T, source: any): T {

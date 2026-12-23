@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import net from 'node:net';
+import path from 'node:path';
 import {describe, it, beforeEach, afterEach} from 'node:test';
 import {promisify} from 'node:util';
 
@@ -10,6 +11,7 @@ import * as teen_process from 'teen_process';
 
 import {ADB} from '../../lib/adb.js';
 import {Logcat} from '../../lib/logcat.js';
+import {log} from '../../lib/logger.js';
 import {parseAapt2Strings, parseAaptStrings} from '../../lib/tools/apk-utils.js';
 import {
   parseLaunchableActivityNames,
@@ -125,6 +127,47 @@ ProcessRecord{def456 456:io.appium.android.apis/u0a123}`;
     it('should call shell with correct args', async function () {
       mocks.adb.expects('shell').once().withExactArgs(['pm', 'clear', apiDemosPackage], {quoteArgs: true}).returns('');
       await adb.clear(apiDemosPackage);
+    });
+  });
+
+  describe('pullApk', function () {
+    const tmpDir = path.resolve('tmp');
+    const localApk = path.resolve(tmpDir, `${apiDemosPackage}.apk`);
+    const appDir = `/data/app/~~Xq1==/${apiDemosPackage}-Ab3==`;
+
+    it('should pull the apk of a single-apk app', async function () {
+      mocks.adb
+        .expects('shell')
+        .once()
+        .withExactArgs(['pm', 'path', apiDemosPackage], {quoteArgs: true})
+        .returns(`package:${appDir}/base.apk\n`);
+      mocks.adb.expects('pull').once().withExactArgs(`${appDir}/base.apk`, localApk).returns('');
+      assert.strictEqual(await adb.pullApk(apiDemosPackage, tmpDir), localApk);
+    });
+    it('should pull base.apk of an app installed from split apks', async function () {
+      mocks.adb
+        .expects('shell')
+        .once()
+        .withExactArgs(['pm', 'path', apiDemosPackage], {quoteArgs: true})
+        .returns(
+          `package:${appDir}/split_config.arm64_v8a.apk\r\n` +
+            `package:${appDir}/base.apk\r\n` +
+            `package:${appDir}/split_config.xxhdpi.apk\r\n`,
+        );
+      mocks.adb.expects('pull').once().withExactArgs(`${appDir}/base.apk`, localApk).returns('');
+      const logInfo = sinon.spy(log, 'info');
+      try {
+        assert.strictEqual(await adb.pullApk(apiDemosPackage, tmpDir), localApk);
+        // translations of app bundles live in language splits, so say what is left out
+        assert.ok(logInfo.calledWithMatch(/installed from 3 split APKs\. Only 'base\.apk' is pulled/));
+      } finally {
+        logInfo.restore();
+      }
+    });
+    it('should throw if the package is not installed', async function () {
+      mocks.adb.expects('shell').once().withExactArgs(['pm', 'path', apiDemosPackage], {quoteArgs: true}).returns('');
+      mocks.adb.expects('pull').never();
+      await assert.rejects(adb.pullApk(apiDemosPackage, tmpDir), /Cannot pull the \.apk package/);
     });
   });
 
@@ -525,6 +568,14 @@ package:com.android.chrome`;
   });
 
   describe('parseAaptStrings', function () {
+    it('keeps the selected configuration across mixed line endings', function () {
+      const output =
+        'config (default):\r\nresource 0x7f0c0215 example:string/title:\n(string16) "Default"\r\n' +
+        'config fr:\nresource 0x7f0c0215 example:string/title:\r\n(string16) "Titre"';
+
+      assert.deepEqual(parseAaptStrings(output, 'fr'), {title: 'Titre'});
+    });
+
     it('should parse strings received from aapt output', function () {
       const aaptOutput = `
       Package Groups (1)
@@ -621,6 +672,18 @@ package:com.android.chrome`;
   });
 
   describe('parseAapt2Strings', function () {
+    it('ends a multiline value at the closing quote before CRLF', function () {
+      const output = [
+        'resource 0x7f0c0215 string/title',
+        '  () "First',
+        '  second"',
+        'resource 0x7f0c0216 string/next',
+        '  () "Next"',
+      ].join('\r\n');
+
+      assert.deepEqual(parseAapt2Strings(output, ''), {title: 'First\\nsecond', next: 'Next'});
+    });
+
     it('should parse strings received from aapt2 output', function () {
       const aapt2Output = `
       Binary APK
@@ -727,7 +790,14 @@ package:com.android.chrome`;
         `;
     it('test install permission', function () {
       const per = extractMatchingPermissions(dumpsysOutput, ['install'], true);
-      assert.strictEqual(per.length, 4);
+      assert.deepStrictEqual(per, [
+        'android.car.permission.CAR_VENDOR_EXTENSION',
+        'android.123.permission.CAR_CONTROL_AUDIO_VOLUME',
+        'android.xxx.BLUETOOTH',
+        'com.google.android.c2dm.permission.RECEIVE',
+        'android.permission.BLUETOOTH_ADMIN',
+        'android.car.123.CAR_CONTROL_AUDIO_SETTINGS',
+      ]);
     });
     it('test install permission with granted false', function () {
       const per = extractMatchingPermissions(dumpsysOutput, ['install'], false);
@@ -740,6 +810,46 @@ package:com.android.chrome`;
     it('test runtime permission', function () {
       const per = extractMatchingPermissions(dumpsysOutput, ['runtime'], true);
       assert.strictEqual(per.length, 1);
+    });
+    it('should return full names of permissions of any shape', function () {
+      const output = `
+    pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    requested permissions:
+      android.permission.INTERNET
+      android.permission.health.READ_STEPS
+      com.example.app.permission.C2D_MESSAGE
+      com.android.vending.BILLING
+      com.my-company.app.permission.SYNC
+      MY_CUSTOM_PERMISSION
+      android.permission.READ_SMS: restricted=true
+    install permissions:
+      android.permission.INTERNET: granted=true
+      com.android.vending.BILLING: granted=true
+      MY_CUSTOM_PERMISSION: granted=true
+    User 0: ceDataInode=32838 installed=true hidden=false suspended=false stopped=false
+      gids=[3003]
+      runtime permissions:
+        android.permission.health.READ_STEPS: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED ]
+        android.permission.READ_SMS: granted=true, flags=[ RESTRICTION_INSTALLER_EXEMPT ]
+      `;
+      assert.deepStrictEqual(extractMatchingPermissions(output, ['requested']), [
+        'android.permission.INTERNET',
+        'android.permission.health.READ_STEPS',
+        'com.example.app.permission.C2D_MESSAGE',
+        'com.android.vending.BILLING',
+        'com.my-company.app.permission.SYNC',
+        'MY_CUSTOM_PERMISSION',
+        'android.permission.READ_SMS',
+      ]);
+      assert.deepStrictEqual(extractMatchingPermissions(output, ['install', 'runtime'], true), [
+        'android.permission.INTERNET',
+        'com.android.vending.BILLING',
+        'MY_CUSTOM_PERMISSION',
+        'android.permission.READ_SMS',
+      ]);
+      assert.deepStrictEqual(extractMatchingPermissions(output, ['install', 'runtime'], false), [
+        'android.permission.health.READ_STEPS',
+      ]);
     });
   });
 

@@ -461,10 +461,7 @@ describe('chromedriver', function () {
       await cd.stop();
 
       assert.strictEqual(stopStub.callCount, 2);
-      assert.strictEqual(
-        warnSpy.calledWithMatch("Chromedriver pid 4242 survived SIGKILL; leaving it for the next start's killAll"),
-        true,
-      );
+      assert.strictEqual(warnSpy.calledWithMatch('Chromedriver may still be running after SIGKILL (pid 4242)'), true);
       assert.strictEqual(removeAllListeners.calledOnce, true);
       assert.strictEqual(cd.proc, null);
       assert.strictEqual(cd.state, Chromedriver.STATE_STOPPED);
@@ -512,7 +509,7 @@ describe('chromedriver', function () {
       assert.strictEqual(cd.proc, null);
     });
 
-    it('should clean up cleanly when exit listener nulls proc mid-stop', async function () {
+    it('should remove listeners and reach STOPPED when the process exits during stop', async function () {
       const cd = new Chromedriver({allowUnverifiedExecutable: true});
       sandbox.stub(cd.jwproxy, 'command').resolves({});
       const proc = Object.assign(new EventEmitter(), {

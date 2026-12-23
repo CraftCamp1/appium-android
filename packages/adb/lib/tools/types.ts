@@ -6,7 +6,8 @@ export interface ApkCreationOptions {
   /**
    * Specifies the path to the deployment keystore used
    * to sign the APKs. This flag is optional. If you don't include it,
-   * bundletool attempts to sign your APKs with a debug signing key.
+   * the APKs are signed with the debug keystore (`~/.android/debug.keystore`) if there is one
+   * (only for the .apk made of a .aab), otherwise with the default Appium certificate.
    * If the .apk has been already signed and cached then it is not going to be resigned
    * unless a different keystore or key alias is used.
    */
@@ -277,6 +278,24 @@ export interface InstallMultipleApksOptions {
    * `false` by default.
    */
   partialInstall?: boolean;
+  /**
+   * Set to true in order to allow installing a version of the
+   * app that is older than the installed one.
+   * `false` by default.
+   */
+  allowDowngrade?: boolean;
+  /**
+   * Set it to false if you don't want
+   * the application to be upgraded/reinstalled
+   * if it is already present on the device.
+   * `true` by default.
+   */
+  replace?: boolean;
+  /**
+   * Forcefully disables incremental installs if set to `true`.
+   * `false` by default.
+   */
+  noIncremental?: boolean;
 }
 
 export interface InstallApksOptions {
@@ -304,6 +323,29 @@ export interface InstallApksOptions {
    * `false` by default.
    */
   grantPermissions?: boolean;
+  /**
+   * Set to true to install the app on sdcard
+   * instead of the device memory. `false` by default.
+   */
+  useSdcard?: boolean;
+  /**
+   * Set to true in order to allow installing a version of the
+   * app that is older than the installed one.
+   * `false` by default.
+   */
+  allowDowngrade?: boolean;
+  /**
+   * Set it to false if you don't want
+   * the application to be upgraded/reinstalled
+   * if it is already present on the device.
+   * `true` by default.
+   */
+  replace?: boolean;
+  /**
+   * Forcefully disables incremental installs if set to `true`.
+   * `false` by default.
+   */
+  noIncremental?: boolean;
 }
 
 export interface KeyboardState {
@@ -510,6 +552,12 @@ export interface InstallOptions {
    * `false` by default.
    */
   noIncremental?: boolean;
+  /**
+   * Set to true in order to allow installing a version of the
+   * app that is older than the installed one.
+   * `false` by default.
+   */
+  allowDowngrade?: boolean;
 }
 
 export interface InstallOrUpgradeOptions {
@@ -655,10 +703,11 @@ export interface SpecialAdbExecOptions {
 export interface ShellExecOptions {
   /**
    * Quote each command argument as literal data for the device shell.
-   * Pass unquoted arguments when enabled. A string command is treated as one
-   * literal argument; use an array for an executable and its arguments.
-   * Defaults to false for compatibility with existing shell expressions.
-   * TODO: Enable by default in the next breaking release.
+   * Pass unquoted arguments. A string command is treated as one literal
+   * argument; use an array for an executable and its arguments.
+   * Defaults to true. Set it to false only for a trusted constant shell
+   * expression (pipes, redirections, globs); never interpolate client data into it.
+   * Not setting it for a string that contains whitespace or shell syntax logs a warning.
    */
   quoteArgs?: boolean;
   /**
@@ -814,4 +863,12 @@ export interface ApkManifest {
    * List of supported display densities
    */
   densities: number[];
+}
+
+/**
+ * The adb executable and the arguments it is always run with
+ */
+export interface ADBExecutable {
+  path: string;
+  defaultArgs: string[];
 }

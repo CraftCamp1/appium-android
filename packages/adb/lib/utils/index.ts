@@ -7,13 +7,16 @@ export const APKS_EXTENSION = helpers.APKS_EXTENSION;
 export const APK_INSTALL_TIMEOUT = helpers.APK_INSTALL_TIMEOUT;
 export const DEFAULT_ADB_EXEC_TIMEOUT = helpers.DEFAULT_ADB_EXEC_TIMEOUT;
 export const buildInstallArgs = helpers.buildInstallArgs;
-export const readPackageManifest = helpers.readPackageManifest;
 export const getResourcePath = helpers.getResourcePath;
 export const unzipFile = helpers.unzipFile;
 export const getSdkRootFromEnv = helpers.getSdkRootFromEnv;
 export const requireSdkRoot = helpers.requireSdkRoot;
 export const getJavaHome = helpers.getJavaHome;
 export const getJavaForOs = helpers.getJavaForOs;
+export const KEYPASS_ENV = helpers.KEYPASS_ENV;
+export const STOREPASS_ENV = helpers.STOREPASS_ENV;
+export const isLauncherSafe = helpers.isLauncherSafe;
+export const resolveKeystorePath = helpers.resolveKeystorePath;
 export const redactExecError = helpers.redactExecError;
 export const redactSecrets = helpers.redactSecrets;
 
@@ -25,4 +28,6 @@ export const zip = lodash.zip;
 export const pick = lodash.pick;
 export const defaultsDeep = lodash.defaultsDeep;
 
+// assertion functions must be re-exported as is to keep their type narrowing
+export {assertSafeKeyAlias, assertSecret} from './helpers/index.js';
 export type {BuildInstallArgsOptions} from './helpers/index.js';

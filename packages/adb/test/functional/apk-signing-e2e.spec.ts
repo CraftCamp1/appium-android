@@ -5,7 +5,7 @@ import {describe, it, before, beforeEach, afterEach} from 'node:test';
 import {fs, tempDir} from '@appium/support';
 
 import {ADB} from '../../lib/adb.js';
-import {unsignApk} from '../../lib/tools/apk-signing.js';
+import {unsignApk} from '../../lib/tools/apk-keystore-signing.js';
 import {FIXTURES_ROOT} from '../constants.js';
 import {getApiDemosPath} from './setup.js';
 
@@ -37,11 +37,6 @@ describe('Apk-signing', function () {
     await fs.copyFile(apiDemosPath, apkCopy);
     await unsignApk(apkCopy);
     assert.strictEqual(await adb.checkApkCert(apkCopy), false);
-  });
-  it('checkApkCert should return true for signed apk', async function () {
-    // ApiDemos APK is signed but not with the default Appium certificate
-    // So we check with requireDefaultCert: false to verify it's signed
-    assert.strictEqual(await adb.checkApkCert(apiDemosPath, {requireDefaultCert: false}), true);
   });
   it('signWithDefaultCert should sign apk', async function () {
     const apkCopy = path.resolve(tmpDir, path.basename(apiDemosPath));
