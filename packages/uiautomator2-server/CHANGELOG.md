@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.9.0](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.8.0...appium-uiautomator2-server@11.9.0) (2026-12-23)
+
+### Features
+
+* **uiautomator2-server:** keep web element names matchable on Chrome 150+ ([#269](https://github.com/appium/appium-android/issues/269)) ([a321714](https://github.com/appium/appium-android/commit/a321714bc866c62b97c74fcd5ed932c9fe5686f6))
+
+### Bug Fixes
+
+* **uiautomator2-server:** do not type the dots of a masked password in sendKeys ([#280](https://github.com/appium/appium-android/issues/280)) ([666cd4b](https://github.com/appium/appium-android/commit/666cd4b757d4ca69c424956bf0b63b121cc1c919))
+
+
 ## [11.8.0](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.23...appium-uiautomator2-server@11.8.0) (2026-12-23)
 
 ### Features
