@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.8.0](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.23...appium-uiautomator2-server@11.8.0) (2026-12-23)
+
+### Features
+
+* **uiautomator2-server:** add the elementsCacheOverflowPolicy setting ([#277](https://github.com/appium/appium-android/issues/277)) ([bb75990](https://github.com/appium/appium-android/commit/bb75990bc7b21b10a64194ee154acbf490fe82b4))
+
+
 ## [11.7.23](https://github.com/appium/appium-android/compare/appium-uiautomator2-server@11.7.22...appium-uiautomator2-server@11.7.23) (2026-12-22)
 
 **Note:** Version bump only for package appium-uiautomator2-server
