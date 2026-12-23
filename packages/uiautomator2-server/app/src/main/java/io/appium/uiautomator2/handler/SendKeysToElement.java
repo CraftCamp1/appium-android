@@ -38,6 +38,9 @@ import static io.appium.uiautomator2.utils.ModelUtils.toModel;
  * Send keys to a given element.
  */
 public class SendKeysToElement extends SafeRequestHandler {
+    // Mask characters of Chrome, Android, Compose and Flutter (default and common custom ones)
+    private static final String MASK_CHARS = "\u2022\u25CF*";
+
 
     public SendKeysToElement(String mappedUri) {
         super(mappedUri);
@@ -59,6 +62,21 @@ public class SendKeysToElement extends SafeRequestHandler {
         return true;
     }
 
+    // Chrome reports a password field as dots while an accessibility service is on. Android
+    // may also leave the last typed character visible, so the last one is not checked.
+    private static boolean isMaskedPassword(AndroidElement element, String text)
+            throws UiObjectNotFoundException {
+        if (isEmpty(text) || MASK_CHARS.indexOf(text.charAt(0)) < 0) {
+            return false;
+        }
+        for (int i = 1; i < text.length() - 1; i++) {
+            if (text.charAt(i) != text.charAt(0)) {
+                return false;
+            }
+        }
+        return Boolean.parseBoolean(element.getAttribute("password"));
+    }
+
     static void setText(AndroidElement element, SendKeysModel model) throws UiObjectNotFoundException {
         String text = model.text;
         boolean replace = model.replace != null && model.replace;
@@ -70,9 +88,15 @@ public class SendKeysToElement extends SafeRequestHandler {
             Logger.debug("Will press Enter after setting text");
         }
 
+        boolean keepMaskedText = false;
         if (!replace) {
             String currentText = element.getText();
-            if (!isEmpty(currentText)) {
+            if (isMaskedPassword(element, currentText)) {
+                // The old password is unreadable, so "append" is not possible: replace it
+                Logger.warn("The text of the password field is masked, so it cannot be " +
+                        "appended to. The new text replaces the old one.");
+                keepMaskedText = text.isEmpty();
+            } else if (!isEmpty(currentText)) {
                 element.clear();
                 if (!isEmpty(element.getText())) {
                     // clear could have failed, or we could have a hint in the field
@@ -83,7 +107,7 @@ public class SendKeysToElement extends SafeRequestHandler {
                 text = currentText + text;
             }
         }
-        if (!element.setText(text)) {
+        if (!keepMaskedText && !element.setText(text)) {
             throw new InvalidElementStateException(String.format("Cannot set the element to '%s'. " +
                     "Did you interact with the correct element?", model.text));
         }

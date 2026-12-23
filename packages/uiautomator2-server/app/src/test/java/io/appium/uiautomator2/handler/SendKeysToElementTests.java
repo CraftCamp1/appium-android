@@ -35,6 +35,7 @@ import io.appium.uiautomator2.utils.Device;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -119,5 +120,96 @@ public class SendKeysToElementTests {
 
         verify(element).setText("aa\\nbb");
         verify(uiDevice, never()).pressEnter();
+    }
+
+    @Test
+    public void shouldNotPrependMaskedPassword() throws UiObjectNotFoundException {
+        when(element.getText()).thenReturn("\u2022\u2022\u2022");
+        when(element.getAttribute("password")).thenReturn("true");
+
+        SendKeysToElement.setText(element, createModel("def", false));
+
+        verify(element).getAttribute("password");
+        verify(element, never()).clear();
+        verify(element).setText("def");
+    }
+
+    @Test
+    public void shouldNotCheckMaskedPasswordWhenReplacing() throws UiObjectNotFoundException {
+        when(element.getText()).thenReturn("\u2022\u2022\u2022");
+
+        SendKeysToElement.setText(element, createModel("def", true));
+
+        verify(element, never()).getAttribute(anyString());
+        verify(element).setText("def");
+    }
+
+    @Test
+    public void shouldNotChangeMaskedPasswordWhenNothingIsSent() throws UiObjectNotFoundException {
+        when(element.getText()).thenReturn("\u2022\u2022\u2022");
+        when(element.getAttribute("password")).thenReturn("true");
+
+        SendKeysToElement.setText(element, createModel("", false));
+
+        verify(element, never()).setText(anyString());
+        verify(uiDevice, never()).pressEnter();
+    }
+
+    @Test
+    public void shouldRecognizeOtherMaskCharacters() throws UiObjectNotFoundException {
+        for (String masked : new String[]{"\u25CF\u25CF", "***"}) {
+            when(element.getText()).thenReturn(masked);
+            when(element.getAttribute("password")).thenReturn("true");
+
+            SendKeysToElement.setText(element, createModel("def", false));
+
+            verify(element, never()).clear();
+            verify(element).setText("def");
+            clearInvocations(element);
+        }
+    }
+
+    @Test
+    public void shouldRecognizeMaskedPasswordWithVisibleLastCharacter()
+            throws UiObjectNotFoundException {
+        when(element.getText()).thenReturn("\u2022\u2022c");
+        when(element.getAttribute("password")).thenReturn("true");
+
+        SendKeysToElement.setText(element, createModel("def", false));
+
+        verify(element, never()).clear();
+        verify(element).setText("def");
+    }
+
+    @Test
+    public void shouldNotCheckPasswordOfTextWithVisibleCharacterInTheMiddle()
+            throws UiObjectNotFoundException {
+        when(element.getText()).thenReturn("\u2022a\u2022", "");
+
+        SendKeysToElement.setText(element, createModel("d", false));
+
+        verify(element, never()).getAttribute(anyString());
+        verify(element).setText("\u2022a\u2022d");
+    }
+
+    @Test
+    public void shouldKeepMaskedPasswordWhenOnlyEnterIsSent() throws UiObjectNotFoundException {
+        when(element.getText()).thenReturn("\u2022\u2022\u2022");
+        when(element.getAttribute("password")).thenReturn("true");
+
+        SendKeysToElement.setText(element, createModel("\\n", false));
+
+        verify(element, never()).setText(anyString());
+        verify(uiDevice).pressEnter();
+    }
+
+    @Test
+    public void shouldPrependDotsOfNonPasswordField() throws UiObjectNotFoundException {
+        when(element.getText()).thenReturn("\u2022\u2022", "");
+        when(element.getAttribute("password")).thenReturn("false");
+
+        SendKeysToElement.setText(element, createModel("a", false));
+
+        verify(element).setText("\u2022\u2022a");
     }
 }
