@@ -61,7 +61,7 @@ public class UiObject2Element extends BaseElement {
 
     @Override
     public String getContentDesc() {
-        return element.getContentDescription();
+        return AxNodeInfoHelper.getContentDescription(toAxNodeInfo(element));
     }
 
     @Override
@@ -83,7 +83,7 @@ public class UiObject2Element extends BaseElement {
                 result = getText();
                 break;
             case CONTENT_DESC:
-                result = element.getContentDescription();
+                result = getContentDesc();
                 break;
             case CLASS:
                 result = element.getClassName();
@@ -134,7 +134,7 @@ public class UiObject2Element extends BaseElement {
                 result = AxNodeInfoHelper.getPackageName(toAxNodeInfo(element));
                 break;
             case HINT:
-                result = toAxNodeInfo(element).getHintText();
+                result = AxNodeInfoHelper.getHint(toAxNodeInfo(element));
                 break;
             case SELECTION_END:
             case SELECTION_START:
@@ -181,6 +181,8 @@ public class UiObject2Element extends BaseElement {
             case WINDOW_ID:
             case TEXT_SIZE:
             case TEXT_UNIT:
+            case SUPPLEMENTAL_DESCRIPTION:
+            case CONTAINER_TITLE:
                 result = UiElementSnapshot.getAttributeValue(toAxNodeInfo(element), dstAttribute);
                 break;
             default:

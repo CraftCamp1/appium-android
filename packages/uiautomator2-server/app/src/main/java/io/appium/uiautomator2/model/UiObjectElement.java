@@ -21,6 +21,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.annotation.Nullable;
 import androidx.test.uiautomator.BySelector;
+import androidx.test.uiautomator.Configurator;
 import androidx.test.uiautomator.UiObject;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.UiObjectNotFoundException;
@@ -29,6 +30,7 @@ import androidx.test.uiautomator.UiSelector;
 import java.util.List;
 
 import io.appium.uiautomator2.common.exceptions.ElementNotFoundException;
+import io.appium.uiautomator2.core.AxNodeInfoExtractor;
 import io.appium.uiautomator2.core.AxNodeInfoHelper;
 import io.appium.uiautomator2.model.internal.CustomUiDevice;
 import io.appium.uiautomator2.utils.Attribute;
@@ -75,7 +77,7 @@ public class UiObjectElement extends BaseElement {
                 result = getText();
                 break;
             case CONTENT_DESC:
-                result = element.getContentDescription();
+                result = getContentDesc();
                 break;
             case CLASS:
                 result = element.getClassName();
@@ -127,7 +129,7 @@ public class UiObjectElement extends BaseElement {
                 break;
             }
             case HINT:
-                result = toAxNodeInfo(element).getHintText();
+                result = AxNodeInfoHelper.getHint(toAxNodeInfo(element));
                 break;
             case SELECTION_END:
             case SELECTION_START:
@@ -173,6 +175,8 @@ public class UiObjectElement extends BaseElement {
             case WINDOW_ID:
             case TEXT_SIZE:
             case TEXT_UNIT:
+            case SUPPLEMENTAL_DESCRIPTION:
+            case CONTAINER_TITLE:
                 result = UiElementSnapshot.getAttributeValue(toAxNodeInfo(element), dstAttribute);
                 break;
             default:
@@ -196,7 +200,14 @@ public class UiObjectElement extends BaseElement {
 
     @Override
     public String getContentDesc() throws UiObjectNotFoundException {
-        return element.getContentDescription();
+        // Waits for the node and reports null as "", like UiObject.getContentDescription
+        AccessibilityNodeInfo node = AxNodeInfoExtractor.toNullableAxNodeInfo(
+                element, Configurator.getInstance().getWaitForSelectorTimeout());
+        if (node == null) {
+            throw new UiObjectNotFoundException(element.getSelector().toString());
+        }
+        String description = AxNodeInfoHelper.getContentDescription(node);
+        return description == null ? "" : description;
     }
 
     @Override
