@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.0.7](https://github.com/appium/appium-android/compare/appium-adb@18.0.6...appium-adb@18.0.7) (2026-12-23)
+
+### Bug Fixes
+
+* **adb:** pass valid taskkill arguments in killAllEmulators on Windows ([#278](https://github.com/appium/appium-android/issues/278)) ([1ab2baf](https://github.com/appium/appium-android/commit/1ab2baf30f3c23f0cc4647335927b852fd8c62d0))
+
+
 ## [18.0.6](https://github.com/appium/appium-android/compare/appium-adb@18.0.5...appium-adb@18.0.6) (2026-12-22)
 
 ### Bug Fixes
